@@ -1,0 +1,894 @@
+{
+  "schema": "gti.catalog/1",
+  "reviewDate": "2027-01-01",
+  "source": "https://github.com/Asun28/game3d-studio",
+  "version": "4.2",
+  "commit": "d69df5da7eb487e3ec3f66f34106a9427a0e58ed",
+  "references": {
+    "references/source-selection.md": "9ece6e6b65c140d810e3e6b3536b17ed23bf3dcc",
+    "references/source-audit-2027-01-01.md": "3cd46eae45c4a5d8c3e3f7f810cd588e4914ee4f"
+  },
+  "statusKeys": [
+    "keep",
+    "pilot",
+    "eligible",
+    "blocked"
+  ],
+  "releaseCheck": "unknown",
+  "items": [
+    {
+      "id": "three",
+      "name": "Three.js",
+      "category": "渲染引擎",
+      "scope": "engine",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/mrdoob/three.js",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "7237aa514f305d2e3011a984673c07921076e2b6"
+        },
+        {
+          "path": "package.json",
+          "blob": "98de3f9a03db072bdf6fef44aec4f10be83f4b4f"
+        },
+        {
+          "path": "src/core/Object3D.js",
+          "blob": "c89eecba25871adb2d78bcb24e6d90926fc9b6c4"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "8ada2a5f982916b0ba4b7a0aa7de347587e745d7"
+        }
+      ],
+      "checks": "核对资源释放、加载耗时与稳定帧计数，单独验证输入和碰撞。",
+      "review": "开发分支版本，未确认发行。",
+      "package": "three",
+      "version": "0.188.0",
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "babylon",
+      "name": "Babylon.js",
+      "category": "集成引擎",
+      "scope": "engine",
+      "platform": "web",
+      "offline": "verify",
+      "license": "Apache-2.0",
+      "url": "https://github.com/BabylonJS/Babylon.js",
+      "artifacts": [
+        {
+          "path": "license.md",
+          "blob": "7853ac1b7b32819fb9b2182d65649e3f7d488566"
+        },
+        {
+          "path": "packages/dev/core/src/scene.ts",
+          "blob": "4ef14f51198f44c50c284a6693539c70fd6fa6b7"
+        },
+        {
+          "path": "packages/dev/core/src/scene.pure.ts",
+          "blob": "6594cb08edd09fa7bd5c1dd76d1e77c9d6a72da5"
+        }
+      ],
+      "checks": "逐一关闭可选模块，断网检查解码器及物理依赖。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "@babylonjs/core",
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "playcanvas",
+      "name": "PlayCanvas",
+      "category": "Web引擎",
+      "scope": "engine",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/playcanvas/engine",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "2e23aa6bdb4b5bc6821efb16d199e75dc0e29ccc"
+        },
+        {
+          "path": "package.json",
+          "blob": "2c2707cd193703f4b9811e85fb88813c1bc5ddf3"
+        },
+        {
+          "path": "src/framework/application.js",
+          "blob": "1598971c7127726d92512635582e4b9abf5df9b8"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "7f478db6d47a259cd70f74b1e69d8ce407fd0912"
+        }
+      ],
+      "checks": "分开核对编辑器和托管条款，检查移动端分级及资源包。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "playcanvas",
+      "version": "2.26.0-beta.5",
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "littlejs",
+      "name": "LittleJS",
+      "category": "轻量引擎",
+      "scope": "engine",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/KilledByAPixel/LittleJS",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "231aef254449c84417e5b6c32f6550a43df9638a"
+        },
+        {
+          "path": "package.json",
+          "blob": "0a781280b79c21f1570d96fe17450e4e545d73cc"
+        },
+        {
+          "path": "src/engine.js",
+          "blob": "91c3403e49b307cf9ae62c15a45bb611891c2701"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "4e83675ea797d4df437b6c85d243ed449746b1fd"
+        }
+      ],
+      "checks": "先验证目标是否只需 2D 或 2.5D，再测小场景。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "littlejsengine",
+      "version": "1.31.11",
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "q1k3",
+      "name": "Q1K3",
+      "category": "压缩研究",
+      "scope": "research",
+      "platform": "any",
+      "offline": "verify",
+      "license": "README states MIT; Sonant-X zlib, separate music rights",
+      "url": "https://github.com/phoboslab/q1k3",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "5bd7882fdf0dc312280c6aa8de26af402a10439c"
+        }
+      ],
+      "checks": "仅研究压缩与碰撞思路，排除游戏内容与音乐。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "blocked"
+    },
+    {
+      "id": "terrain",
+      "name": "ProceduralTerrains",
+      "category": "地形生成",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/ZyFou/ProceduralTerrains",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "3c041c452e5c640c3139493c530fb8e0350d785d"
+        },
+        {
+          "path": "packages/procedural-terrains/package.json",
+          "blob": "c0659fb967f9f29f7720f9a9f95f81d2c7a6db2b"
+        },
+        {
+          "path": "docs/api.md",
+          "blob": "5b7e3fa9369708988c57c59be2acc6a2eed5832d"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "30d8711c055630ea5d7a481e20c81766a5fa5abd"
+        }
+      ],
+      "checks": "固定种子跨越地块，检查接缝、碰撞、存读档、取消与内存。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "procedural-terrains",
+      "version": "2.1.0",
+      "peers": {
+        "three": "~0.185.1"
+      },
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "ez-tree",
+      "name": "EZ-Tree",
+      "category": "树木生成",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/dgreenheck/ez-tree",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "b42827ec4638f8be13d292fae27db3a0f3e9cd10"
+        },
+        {
+          "path": "package.json",
+          "blob": "968864c64364ef98e079fcbcbc017a6d986582cb"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "d4d05f5e3ce7f9f87babc06fed2b4ea5c150de62"
+        }
+      ],
+      "checks": "对比 LOD 切换轮廓，检查风动、纹理授权和释放。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "@dgreenheck/ez-tree",
+      "version": "1.1.0",
+      "peers": {
+        "three": ">=0.167"
+      },
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "wfc",
+      "name": "WaveFunctionCollapse",
+      "category": "约束布局",
+      "scope": "runtime",
+      "platform": "any",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/mxgmn/WaveFunctionCollapse",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "438003390dad7a815d3ce68ba793cb9f15b473a2"
+        },
+        {
+          "path": "Model.cs",
+          "blob": "9d0bc5959930f533d279ba2594af74d72395ca0c"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "736e9e615e7c6356597d10992a567c315e488ca8"
+        }
+      ],
+      "checks": "用正反例检查出生点到出口的连通性和重试上限。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "spark",
+      "name": "Spark",
+      "category": "扫描渲染",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT code",
+      "url": "https://github.com/sparkjsdev/spark",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "ebf0aa21270945827b98f798a2d2b9670635a84d"
+        },
+        {
+          "path": "package.json",
+          "blob": "f2c69c239838013f4acde869e5c02e53fe82c561"
+        },
+        {
+          "path": "src/SparkRenderer.ts",
+          "blob": "f916bbac80c4165870edc01e3a94428322099f26"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "ee2b4276c116e9df0127555c812dd11b29f0bb30"
+        }
+      ],
+      "checks": "核对扫描授权及隐私，另测碰撞与遮挡代理。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "@sparkjsdev/spark",
+      "version": "2.5.0",
+      "peers": {
+        "three": ">=0.180.0"
+      },
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "postprocessing",
+      "name": "postprocessing",
+      "category": "后期处理",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "verify",
+      "license": "Zlib",
+      "url": "https://github.com/pmndrs/postprocessing",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "ad632035c753a5d025a5fa6b3d0ecf3d136ebb15"
+        },
+        {
+          "path": "package.json",
+          "blob": "a888079905d542ed55f612a652c74ecc6c158ba6"
+        },
+        {
+          "path": "src/core/EffectComposer.js",
+          "blob": "51680bdf35360c65e104cc97c427d475284b1aa6"
+        }
+      ],
+      "checks": "每次启用一种效果，比较 GPU 耗时、可读性与渲染目标释放。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "postprocessing",
+      "version": "6.39.7",
+      "peers": {
+        "three": ">=0.168.0 <0.189.0"
+      },
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "lygia",
+      "name": "LYGIA",
+      "category": "着色器",
+      "scope": "runtime",
+      "platform": "any",
+      "offline": "verify",
+      "license": "Prosperity 3.0 / Patron terms",
+      "url": "https://github.com/patriciogonzalezvivo/lygia",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "86e5553d6b93d4e6e48c84ee0585e185f3fc297a"
+        },
+        {
+          "path": "LICENSE.md",
+          "blob": "74482d28f0014fb2c737224ebd6a684d6e4371c3"
+        },
+        {
+          "path": "lighting/pbr.glsl",
+          "blob": "d1e4446b1a75d5d6c35ec1e3732b93e5aa7d9832"
+        }
+      ],
+      "checks": "核对用途和授权，固定本地 include，禁用远程解析。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "fluid",
+      "name": "WebGL Fluid Simulation",
+      "category": "流体效果",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/PavelDoGreat/WebGL-Fluid-Simulation",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "9a692b93ff5dddfcb73b0ed611c83bf373035faf"
+        },
+        {
+          "path": "script.js",
+          "blob": "d0db5af6bac342d9eb00205435d8b8997ebee815"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "dce0287493c5933fc8ed5fa5af4e74bda7b6c285"
+        }
+      ],
+      "checks": "检查浮点纹理、指针映射、窗口变化与上下文恢复。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "vfx",
+      "name": "00GameDevs VFX",
+      "category": "程序特效",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT code/effects; website/branding excluded",
+      "url": "https://github.com/00vchannel/00GameDevs-VFX-Library",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "193bb470fad6c9ecae6145efbe057858bdc26190"
+        },
+        {
+          "path": "package.json",
+          "blob": "7b9b08e2c2fd8f92e43a2d4c2e620a0234143d8a"
+        },
+        {
+          "path": "effects/projectiles/fireball.js",
+          "blob": "46764e399a5fd0dbfd3d35148fbe94c5e5adb76e"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "c75ff9523134a48f108daaa17553cf9cb39f2978"
+        }
+      ],
+      "checks": "只测单个效果与共享依赖，验证命中点、结束释放和移动端叠加。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "00gamedevs-vfx",
+      "version": "1.0.0",
+      "peers": {
+        "three": ">=0.186.0"
+      },
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "rapier",
+      "name": "Rapier",
+      "category": "物理模拟",
+      "scope": "runtime",
+      "platform": "any",
+      "offline": "verify",
+      "license": "Apache-2.0 core",
+      "url": "https://github.com/dimforge/rapier",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "57a45c700893beae8a46dc61ef03600f932201ea"
+        },
+        {
+          "path": "Cargo.toml",
+          "blob": "88a202cd0b0b3c55306b040740863bc54c514e41"
+        },
+        {
+          "path": "src/control/character_controller.rs",
+          "blob": "888724915fa43d53180d02387f58ecfb6241a444"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "97f4383a35a48ddd50566a879e836491d2fe9b75"
+        }
+      ],
+      "checks": "分开审查绑定和核心，检查固定步长、穿透、坡面和回放。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "camera",
+      "name": "camera-controls",
+      "category": "相机控制",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/yomotsu/camera-controls",
+      "artifacts": [
+        {
+          "path": "package.json",
+          "blob": "f8d19c40612500211c97af361f3dd1601ced5d52"
+        },
+        {
+          "path": "src/CameraControls.ts",
+          "blob": "ee77ff113b3117de84d2dc4959f01b8577fc24f7"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "58d4b96f031df54d3166762fa5a1e04e5163c231"
+        }
+      ],
+      "checks": "测试避障、缩放、打断与输入所有权。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "camera-controls",
+      "version": "0.0.0-semantic-release",
+      "peers": {
+        "three": ">=0.126.1"
+      },
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "nipplejs",
+      "name": "nipplejs",
+      "category": "移动输入",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/yoannmoinet/nipplejs",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "1a7b1197ca4b8a672beccbc40d874b21ecd7336d"
+        },
+        {
+          "path": "package.json",
+          "blob": "befcd87c788f6014b26ef120dfaa73116d4274e2"
+        },
+        {
+          "path": "packages/nipplejs/package.json",
+          "blob": "a7b241fb93cac76b8c74a7c19ebddbcbb5801d7a"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "638066254d7c6f4a60447b1827545ee457d18c91"
+        }
+      ],
+      "checks": "检查多指、取消、横竖屏切换、失焦和恢复。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "nipplejs",
+      "version": "1.0.4",
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "zzfx",
+      "name": "ZzFX",
+      "category": "音效合成",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/KilledByAPixel/ZzFX",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "35d544b6816cefa1362b9a4d3a13960b1706193b"
+        },
+        {
+          "path": "ZzFX.js",
+          "blob": "974115f5e76d7139460cda69b5aaf63565307ed5"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "947b8a3d77c10950246eeee7992d49797ffed948"
+        }
+      ],
+      "checks": "在用户手势后验证音量、并发和释放，不引入音乐。",
+      "review": "桩音频环境下 3 个合成用例通过，未听测。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "anime",
+      "name": "Anime.js",
+      "category": "界面动效",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/juliangarnier/anime",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "bc6a26b441d9efb4e3b00805eaf6768068fbf2e8"
+        },
+        {
+          "path": "package.json",
+          "blob": "0e53ba904826ad0d4e68d5c88ff73b3dad1d73d8"
+        },
+        {
+          "path": "src/animation/animation.js",
+          "blob": "524dbef28509f5d1f133c9b2a92574da0738f8a4"
+        }
+      ],
+      "checks": "测试中断、减少动态效果偏好和输入延迟。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "animejs",
+      "version": "5.1.0",
+      "peers": {
+        "@types/three": ">=0.150.0",
+        "three": ">=0.150.0"
+      },
+      "optionalPeers": [
+        "three",
+        "@types/three"
+      ],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "trystero",
+      "name": "Trystero",
+      "category": "点对点联网",
+      "scope": "runtime",
+      "platform": "web",
+      "offline": "requires-network",
+      "license": "MIT",
+      "url": "https://github.com/dmotz/trystero",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "e14dd433d42ecbbb8d1f419bad8b1b77c96e4fc9"
+        },
+        {
+          "path": "package.json",
+          "blob": "d45f6c22fb95a5cfa22ec2e0769aaa7f091504ae"
+        },
+        {
+          "path": "docs/signaling.md",
+          "blob": "ac7d6e5f30bb4a3d03966d000af72a3af0fb0625"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "f7ae29241b6bec343c8287d0883de69d2d61481b"
+        }
+      ],
+      "checks": "核对信令、中继、权限和断线恢复，离线项目禁用联网路径。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": "trystero",
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "singlefile",
+      "name": "vite-plugin-singlefile",
+      "category": "单文件构建",
+      "scope": "tool",
+      "platform": "web",
+      "offline": "verify",
+      "license": "MIT",
+      "url": "https://github.com/richardtallent/vite-plugin-singlefile",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "2d595a035e13c97c6b202d2c8d67def4bd883d25"
+        },
+        {
+          "path": "src/index.ts",
+          "blob": "a8aa7c583394376d6f78ab171723c07c6735f49d"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "410aedc43280edde01d4bc66ea856e809c67605d"
+        }
+      ],
+      "checks": "断网无缓存从 file:// 启动，检查工作线程、WASM、媒体和存档。",
+      "review": "Three 0.187.0 与插件 2.3.4 的桌面软件渲染样例通过，不代表目标设备。",
+      "package": "vite-plugin-singlefile",
+      "version": "2.3.4",
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "pilot"
+    },
+    {
+      "id": "mapsynth",
+      "name": "MapSynth",
+      "category": "材质工具",
+      "scope": "tool",
+      "platform": "any",
+      "offline": "verify",
+      "license": "MPL-2.0",
+      "url": "https://github.com/xirtus/Mapsynth",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "a8bef01e66a85c315fc460b077c2d0a36f1390da"
+        },
+        {
+          "path": "src/trace.rs",
+          "blob": "8f9114e12d8304f4a3b5c066235fffc1a6b71e13"
+        },
+        {
+          "path": "Cargo.toml",
+          "blob": "87fd88b57d13259ed9564b02c0b5f59b3862eff5"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "ee6256cdb62a765749a71aae3abea32884301cd1"
+        }
+      ],
+      "checks": "同机位对比接缝、法线方向、纹理字节与显存，保留 MPL 声明。",
+      "review": "锁定 CPU 路径通过 3 项测试，未验 GPU。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": "4b2b4022cc9e6c66f907776ca4c65d90fd8e9e4d",
+      "defaultStatus": "pilot",
+      "assetSHA256": []
+    },
+    {
+      "id": "gnm",
+      "name": "Google GNM",
+      "category": "人体模型",
+      "scope": "tool",
+      "platform": "any",
+      "offline": "verify",
+      "license": "Apache-2.0 code / weights separate",
+      "url": "https://github.com/google/GNM",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "3ca96db0b31f819d49d0e70bddfb53f72d02b50c"
+        },
+        {
+          "path": "pyproject.toml",
+          "blob": "37f97fdc549ba39dbec5cf9b881a32ab2318636e"
+        },
+        {
+          "path": "gnm/shape/README_BODY.md",
+          "blob": "e2671e88c76d13a90759b45da216450f5e585609"
+        },
+        {
+          "path": "gnm/shape/README_HEAD.md",
+          "blob": "3e318ecdc34a4d5dc266f69bae65e71812cb2557"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "4a7b3523e1405d867e2fc65e3d58c3346b565236"
+        }
+      ],
+      "checks": "只用本地已核验权重，检查授权、关节、变形和回导。",
+      "review": "仅本地形变试验，预测与远程加载未准入。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": "aa3c1150a8b0ab75304cd8784a840accb5a47f0c",
+      "defaultStatus": "pilot",
+      "assetSHA256": [
+        "89bfb586614cf9baf7afbbe552877d6e96ea9d1877117fb8d01ebca0b0a2fc44",
+        "262c7a3ff1a3b28926b3b251324a58c465eace7a8d1950c9da28f41db3556353"
+      ]
+    },
+    {
+      "id": "gym3d",
+      "name": "Gym3D",
+      "category": "资产生成",
+      "scope": "tool",
+      "platform": "any",
+      "offline": "verify",
+      "license": "MIT code / media separate",
+      "url": "https://github.com/devteamdrew/gym3d",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "6fb7ce81717d0f613acfdee5636dc7f31e1ea350"
+        },
+        {
+          "path": "package.json",
+          "blob": "e777cf36cbd6300d56daef7f15c3ec87bcc7d081"
+        },
+        {
+          "path": "src/assets/olympic-incline-bench/index.js",
+          "blob": "61ebb9c621024be6fdfea3700863bbb0e7123758"
+        },
+        {
+          "path": "CONVENTIONS.md",
+          "blob": "a1688fbd53156ebde476daebb0994a1c835dc403"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "c46667717ad7e6d6ba39deb026c7448e7f79baea"
+        }
+      ],
+      "checks": "核对单位、锚点、材质槽、装配与运动，排除未授权样例。",
+      "review": "几何、装配及一项软件渲染机构试验通过，未验目标 GPU。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": "d8465534f23d1d1cca2dac5b8b4826ea5bbfc98e",
+      "defaultStatus": "pilot",
+      "assetSHA256": []
+    },
+    {
+      "id": "sceneanything",
+      "name": "NVIDIA SceneAnything",
+      "category": "场景研究",
+      "scope": "research",
+      "platform": "any",
+      "offline": "verify",
+      "license": "unknown",
+      "url": "https://research.nvidia.com/labs/rtr/project/sceneanything/",
+      "artifacts": [],
+      "checks": "仅研究公开方法和已授权样例，不能假定完整工具可用。",
+      "review": "仅检查单个公开场景的几何，完整生成工具和再分发权未核实。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "blocked",
+      "assetSHA256": [
+        "2b1009685f128381e1dfe316381a781b8a76df96e9d1fe94c00f296b6c4223bb"
+      ]
+    },
+    {
+      "id": "workflow",
+      "name": "GPT Game 3D Studio",
+      "category": "协作流程",
+      "scope": "research",
+      "platform": "any",
+      "offline": "verify",
+      "license": "unknown",
+      "url": "https://github.com/lhlGitHub/gpt-game-3d-studio",
+      "artifacts": [
+        {
+          "path": "README.md",
+          "blob": "6148102491d999b8566cd80de41d90af89863233"
+        },
+        {
+          "path": "SKILL.md",
+          "blob": "a19f5af1c52295fac82d675dd77cf68c8b3b32a9"
+        },
+        {
+          "path": "references/validation.md",
+          "blob": "2b683825a6b3ec490f8e8d86ece9ec728b7ba794"
+        },
+        {
+          "path": "references/director7.md",
+          "blob": "2a3275fab9198e71f2c6a598ff142a6921cff5f4"
+        },
+        {
+          "path": "references/assets5.md",
+          "blob": "5ea48dff218d75fff4a46451b9867f3af5ba3ff6"
+        },
+        {
+          "path": "LICENSE",
+          "blob": "ac20fdc939ff5caf7c4c4a346a895a9217f1c764"
+        }
+      ],
+      "checks": "借鉴动作与反例证据流程，保留项目自己的技术栈和验收标准。",
+      "review": "仅抽样审查，需项目实测。",
+      "package": null,
+      "version": null,
+      "peers": {},
+      "optionalPeers": [],
+      "commit": null,
+      "defaultStatus": "blocked"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Select and qualify reusable game technology
 
+Run the [offline inspector](technology.md) before each new recommendation and again before adoption. Evaluate the existing implementation, each proposed change and the exact combination independently. A dated catalogue entry is a research lead. Use the combined decision, check the original evidence and preserve project approval limits.
+
 ## Current recommendations
 
 Offer a short recommendation at kickoff, on request, at a platform or milestone change, or when profiling exposes a costly path. Revisit after a relevant release, compatibility or security change. Routine changes can reuse dated research while its assumptions still hold. Use public, non-identifying search terms. If live sources are unavailable, date the last verified snapshot and leave current status unknown.

@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -91,6 +93,13 @@ def compile_plan(plan):
         if "blind_kind" in card:
             require(card.get("blind_play") and card["blind_kind"] in ("human", "ai"),
                     f"blind_kind requires blind_play and either human or ai for {key}")
+        require(not any(k != "technology" and re.fullmatch(r"technolog(y|ies)", k, re.I)
+                        for k in card), f"Use technology for {key}")
+        if "technology" in card:
+            ids = card["technology"]
+            require(isinstance(ids, list) and 0 < len(ids) <= 85 and
+                    all(nonempty(i) and "," not in i and len(i) <= 110 for i in ids)
+                    and len(set(ids)) == len(ids), f"Invalid technology selection for {key}")
         tasks[key] = (phase, check, needs)
     for phase in PHASES:
         require(any(p == phase for p, _, _ in tasks.values()), f"Add an acceptance card for {phase}")
@@ -117,6 +126,8 @@ def compile_plan(plan):
             scope = [scope, "first-play/v1"]
             if "blind_kind" in cards[key]:
                 scope.append(cards[key]["blind_kind"])
+        if "technology" in cards.get(key, {}):
+            scope = [scope, "game3d/technology/v1", sorted(cards[key]["technology"])]
         signatures[key] = digest([identity, scope, [signature(dep) for dep in needs]])
         visiting.remove(key)
         return signatures[key]
@@ -227,7 +238,37 @@ def checked_evidence(root, name):
     return sha, proof, review
 
 
-def check_card(plan, key, proof, review, source, build):
+def technology(root, key, ids, phase):
+    """Only marked cards need the bundled inspector. Ignore project startup hooks."""
+    script = Path(__file__).resolve().with_name("technology.cjs")
+    search = os.pathsep.join(p for p in os.get_exec_path() if Path(p).is_absolute()
+                             and not Path(p).resolve().is_relative_to(root))
+    node = shutil.which("node", path=search)
+    env = {k: v for k, v in os.environ.items() if k.upper() in
+           {"SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LANG", "LC_ALL"}}
+    try:
+        require(node and not Path(node).resolve().is_relative_to(root), "Trusted Node unavailable")
+        cmd = [node, str(script), phase, "--root", str(root), "--card", key,
+               "--select", ",".join(ids)]
+        proc = subprocess.run(cmd, cwd=script.parent, env=env, capture_output=True,
+                              stdin=subprocess.DEVNULL, timeout=25, check=False)
+        result = json.loads(proc.stdout.decode("utf-8"), object_pairs_hook=unique)
+        require(result["schema"] == "game3d/technology/v1" and result["phase"] == phase
+                and sorted(ids) == result["profile"]["selected"], "Inspector input unavailable")
+        decision = result["decision"]
+        if phase == "adopt":
+            require(proc.returncode == 0 and decision["admission"] == decision["status"] == "eligible"
+                    and decision["autoApply"] is False and isinstance(result["receipt"], dict),
+                    "Technology not eligible")
+        return result
+    except (ValueError, OSError, subprocess.SubprocessError, KeyError, TypeError) as exc:
+        if phase == "recommend":
+            return dict(decision=dict(status="blocked", admission="blocked", autoApply=False,
+                                      blockers=["INSPECTOR_OR_INPUT_UNAVAILABLE"]))
+        raise ValueError(f"Cannot validate technology for {key}. Recheck the project and evidence.") from exc
+
+
+def check_card(plan, key, proof, review, source, build, root=None):
     require(proof["source"] == source and proof["build"] == build and build.strip().lower() != "unbuilt",
             "Evidence must match a playable source and build")
     require(proof.get("passed") is True and nonempty(proof.get("run")),
@@ -236,6 +277,11 @@ def check_card(plan, key, proof, review, source, build):
     require(row.get("passed") is True and nonempty(row.get("observed")),
             f"Need a passing observation for {key}")
     card = plan["cards"].get(key, {})
+    if "technology" in card:
+        require(root is not None, "Technology check needs project root")
+        actual = technology(root, key, card["technology"], "adopt")["receipt"]
+        require(actual["source"] == source and actual["build"] == build
+                and row.get("technology") == actual["sha256"], f"Stale technology proof for {key}")
     if card.get("blind_play"):
         require(review and review["card"] == key and review["prediction"] == card["check"],
                 f"Need independent first play matching the frozen prediction for {key}")
@@ -246,7 +292,7 @@ def check_card(plan, key, proof, review, source, build):
 def verify_proof(root, args, plan, state):
     sha, proof, review = checked_evidence(root, args.proof)
     for key in args.passed:
-        check_card(plan, key, proof, review, args.source, args.build)
+        check_card(plan, key, proof, review, args.source, args.build, root)
         if plan["cards"].get(key, {}).get("blind_play"):
             # Retain pseudonyms across reopens. Rechecking on resume does not consume a trial.
             history = state.setdefault("first_plays", {})
@@ -274,7 +320,7 @@ def report(root, plan, tasks, signatures, state):
         try:
             sha, record, review = cache[proof]
             require(sha == receipt["sha256"], "Changed proof")
-            check_card(plan, key, record, review, receipt["source"], receipt["build"])
+            check_card(plan, key, record, review, receipt["source"], receipt["build"], root)
             if blind:
                 require(state["first_plays"][review["tester"]] == review["trial"], "Unrecorded trial")
         except (ValueError, KeyError, TypeError, AttributeError):
@@ -419,6 +465,10 @@ def run_snapshot(args, root):
         write(path, state)
     elif args.source and args.source != state["source"]:
         raise ValueError("Source differs from checkpoint. Reconcile edits and replay before resuming.")
+    key = result["next"]
+    ids = plan["cards"].get(key, {}).get("technology")
+    if ids and args.command == "next":
+        result["technology"] = technology(root, key, ids, "recommend")
     result["revision"] = digest([plan, state])
     return result
 

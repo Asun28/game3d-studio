@@ -1,6 +1,6 @@
 ---
 name: game3d-studio
-description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Connect the whole playable world before individual level polish. Use for current game technology recommendations, performance optimisation, behaviour simulation, game architecture, open worlds, multi-level campaigns, Unity 6, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, Blender, asset checks, animation, matched renders, offline HTML, game design direction, independent blind playtesting, game feel, world consistency, fault injection, procedural content, endurance runs, automated playtesting, independent art review, visual regressions, Unity Test Framework, performance budgets and self-correction before review. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果、游戏设计导演、独立玩法盲测、自动试玩、独立美术审查、性能实测、回归检测、修复复测 and 离线游戏验收."
+description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Connect the whole playable world before individual level polish. Use for current game technology recommendations, dependency compatibility and adoption evidence, performance optimisation, behaviour simulation, game architecture, open worlds, multi-level campaigns, Unity 6, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, Blender, asset checks, animation, matched renders, offline HTML, game design direction, independent blind playtesting, game feel, world consistency, fault injection, procedural content, endurance runs, automated playtesting, independent art review, visual regressions, Unity Test Framework, performance budgets and self-correction before review. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果、游戏设计导演、独立玩法盲测、自动试玩、独立美术审查、性能实测、回归检测、修复复测 and 离线游戏验收."
 ---
 
 # Game3D Studio
@@ -17,6 +17,8 @@ Default to building the full intended game incrementally in one persistent proje
 ## Recommend technology for this project
 
 For a new game, major milestone, explicit request or measured bottleneck, proactively check recent official releases, research and maintenance changes. Read [source selection and qualification](references/source-selection.md). Give a dated recommendation with links, a baseline, likely benefit, uncertainty, migration cost and a reversible pilot. Respect pinned choices. Reuse a current review for routine edits. Label unavailable live research explicitly. Keep promising experiments separate from verified production dependencies. Never auto-upgrade or assume a universal stack.
+
+Before recommending or introducing a new library, engine, tool, model or version, run the [offline compatibility check](references/technology.md) automatically. Use `scripts/technology.cjs recommend` for each proposal and the combined set. Rerun `adopt` on the exact candidate before integration. Require joint eligibility, original target evidence and existing approval. Keep the current stack when blocked. Never install, upgrade, force resolution or incur extra charges. Mark affected plan cards with `technology` so `scripts/world.py` checks them on next, save and resume. Leave unrelated work alone.
 
 ## Direct and test player decisions
 

@@ -2,6 +2,8 @@
 
 Keep one plan and one current checkpoint beside the game source. Reuse equivalent project records if present. In a project running AIDLC, keep its existing card, review, budget and shipping rules. Map area and route tests to those cards. Avoid a second queue or an automatic installation.
 
+For cards introducing technology, declare `"technology":["terrain"]` with the exact candidate IDs. Follow [technology evidence](technology.md) to bind per-card inputs and a fresh receipt to the proof. `world.py next` checks a marked next card and rechecks accepted evidence. Missing, changed or incompatible evidence reopens affected work. Other cards retain their original workflow.
+
 ## Set up once
 
 Run from the game root. Set `S` to the absolute path of this skill's `scripts` directory. Use Python 3.10+ or `py -3` on Windows. No third-party packages are needed for world tracking.
