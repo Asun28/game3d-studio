@@ -30,7 +30,8 @@ def unique(pairs):
 
 def read(path):
     data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
-    require(isinstance(data, dict) and data.get("schema") == 1, f"Expected schema 1 in {path}")
+    require(isinstance(data, dict) and type(data.get("schema")) is int and data["schema"] == 1,
+            f"Expected schema 1 in {path}")
     return data
 
 
@@ -82,6 +83,9 @@ def compile_plan(plan):
         phase, check, needs = card["phase"], card["check"], card.get("needs", [])
         require(phase in PHASES and nonempty(check) and isinstance(needs, list)
                 and all(map(nonempty, needs)), f"Invalid phase, check or needs for {key}")
+        require(type(card.get("blind_play", False)) is bool and not any(
+            field != "blind_play" and re.fullmatch(r"blind[-_ ]?plays?", field, re.I) for field in card
+        ), f"Use the boolean blind_play flag for {key}")
         tasks[key] = (phase, check, needs)
     for phase in PHASES:
         require(any(p == phase for p, _, _ in tasks.values()), f"Add an acceptance card for {phase}")
@@ -104,6 +108,8 @@ def compile_plan(plan):
             scope = plan
         elif key == "WORLD" or phase in PHASES[2:]:
             scope = [geography, scope]
+        if cards.get(key, {}).get("blind_play"):
+            scope = [scope, "first-play/v1"]
         signatures[key] = digest([identity, scope, [signature(dep) for dep in needs]])
         visiting.remove(key)
         return signatures[key]
@@ -131,6 +137,15 @@ def check_attachments(root, proof):
         require(sha == ref["sha256"], "Changed attachment")
         return (root / ref["path"]).resolve(), json.loads(payload.decode("utf-8-sig"), object_pairs_hook=unique)
 
+    review = None
+    if "blind_play" in proof:
+        from playtest import evaluate as first_play
+        path, review = linked(proof["blind_play"])
+        require(path.name == "receipt.json" and review["status"] == "SUPPORTED"
+                and review["card"] in proof["checks"] and review["source"] == proof["source"]
+                and review["build"] == proof["build"]
+                and digest(review) == digest(first_play(path.parent, review["design_sha256"])),
+                "First-play evidence changed or does not support this design")
     if "art_review" in proof:
         from art_review import evaluate
         path, art = linked(proof["art_review"])
@@ -177,6 +192,7 @@ def check_attachments(root, proof):
             if "log_sha256" in row:
                 log = path.with_name("editor.log")
                 require(not log.is_symlink() and unity_tests.digest(log) == row["log_sha256"], "Editor log changed")
+    return review
 
 
 def checked_evidence(root, name):
@@ -198,22 +214,36 @@ def checked_evidence(root, name):
             actual, _ = evidence(root, str(rel.parent / path))
             require(actual == expected, f"Replay file changed: {path}")
     try:
-        check_attachments(root, proof)
+        review = check_attachments(root, proof)
     except (ImportError, SyntaxError, IndexError, OverflowError, RecursionError) as exc:
         raise ValueError("Cannot validate evidence attachment") from exc
-    return sha, proof
+    return sha, proof, review
 
 
-def verify_proof(root, args):
-    sha, proof = checked_evidence(root, args.proof)
-    require(proof["source"] == args.source and proof["build"] == args.build,
-            "Evidence must match this source and build")
+def check_card(plan, key, proof, review, source, build):
+    require(proof["source"] == source and proof["build"] == build and build.strip().lower() != "unbuilt",
+            "Evidence must match a playable source and build")
     require(proof.get("passed") is True and nonempty(proof.get("run")),
             "Evidence needs a passing result and reproducible run details")
+    row = proof["checks"][key]
+    require(row.get("passed") is True and nonempty(row.get("observed")),
+            f"Need a passing observation for {key}")
+    card = plan["cards"].get(key, {})
+    if card.get("blind_play"):
+        require(review and review["card"] == key and review["prediction"] == card["check"],
+                f"Need independent first play matching the frozen prediction for {key}")
+
+
+def verify_proof(root, args, plan, state):
+    sha, proof, review = checked_evidence(root, args.proof)
     for key in args.passed:
-        row = proof["checks"][key]
-        require(row.get("passed") is True and nonempty(row.get("observed")),
-                f"Need a passing observation for {key}")
+        check_card(plan, key, proof, review, args.source, args.build)
+        if plan["cards"].get(key, {}).get("blind_play"):
+            # Retain pseudonyms across reopens. Rechecking on resume does not consume a trial.
+            history = state.setdefault("first_plays", {})
+            require(review["tester"] not in history and review["trial"] not in history.values(),
+                    "A required new first play needs a fresh participant and trial")
+            history[review["tester"]] = review["trial"]
     return sha
 
 
@@ -228,12 +258,21 @@ def report(root, plan, tasks, signatures, state):
         proof = receipt["proof"]
         if proof not in cache:
             try:
-                cache[proof] = checked_evidence(root, proof)[0]
+                cache[proof] = checked_evidence(root, proof)
             except (ValueError, OSError, KeyError, TypeError, AttributeError):
                 cache[proof] = None
-        if not cache[proof] or cache[proof] != receipt["sha256"]:
+        blind = plan["cards"].get(key, {}).get("blind_play")
+        try:
+            sha, record, review = cache[proof]
+            require(sha == receipt["sha256"], "Changed proof")
+            check_card(plan, key, record, review, receipt["source"], receipt["build"])
+            if blind:
+                require(state["first_plays"][review["tester"]] == review["trial"], "Unrecorded trial")
+        except (ValueError, KeyError, TypeError, AttributeError):
             stale[key] = "evidence missing or changed"
-        elif key in ("WORLD", "FINAL") and (receipt["source"], receipt["build"]) != (state["source"], state["build"]):
+            continue
+        if ((key in ("WORLD", "FINAL") or blind)
+                and (receipt["source"], receipt["build"]) != (state["source"], state["build"])):
             stale[key] = "replay on current candidate"
         else:
             passed.add(key)
@@ -301,7 +340,7 @@ def run(args):
     if args.command == "save":
         require(all(map(nonempty, (args.source, args.build, args.note))), "Supply --source, --build and --note")
         require(bool(args.passed) == bool(args.proof), "Pair --passed with --proof")
-        require(not args.passed or args.build != "unbuilt", "Cannot pass an unbuilt candidate")
+        require(not args.passed or args.build.strip().lower() != "unbuilt", "Cannot pass an unbuilt candidate")
         touched = args.passed + args.reopen + [k for k, _ in args.block]
         require(len(touched) == len(set(touched)), "Conflicting updates")
         require(set(touched) <= tasks.keys(), f"Unknown IDs {sorted(set(touched) - tasks.keys())}")
@@ -328,7 +367,7 @@ def run(args):
             require(nonempty(reason), "Supply a blocker and recovery step")
             state["blocked"][key] = reason
         if args.passed:
-            sha = verify_proof(root, args)
+            sha = verify_proof(root, args, plan, state)
             for key in args.passed:
                 state["passed"][key] = dict(spec=signatures[key], source=args.source, build=args.build,
                                             proof=args.proof, sha256=sha)

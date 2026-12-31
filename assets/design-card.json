@@ -1,0 +1,17 @@
+{
+  "card": "LIFT",
+  "source": "example-revision",
+  "build": "unbuilt",
+  "team": ["designer", "implementer"],
+  "conditions": "Harbour Courier, clean start at the pier, default controls, fixed tide, seed 7",
+  "player": "First-time courier who has not seen the route",
+  "intention": "Let the player feel clever about moving a fragile load.",
+  "choice": "Risk crossing the swaying bridge now or spend time operating the lift.",
+  "signal": "The bridge strains under cargo. The lift platform settles level with the pier.",
+  "prediction": "After observing the strain, the player tests the lift and explains why the crate remained intact.",
+  "counterexample": "The player boards only by accident or cannot connect the strain to the cargo.",
+  "recovery": "A dropped crate returns once to the pier with both routes still available.",
+  "decision_rule": "Keep the cue if the player links the choice to stability without coaching. Revise an unexplained choice. Retest an interrupted trial.",
+  "rollback": "Restore the previous bridge cue and the pre-trial save copy.",
+  "max_actions": 18
+}

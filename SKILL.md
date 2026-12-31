@@ -1,6 +1,6 @@
 ---
 name: game3d-studio
-description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Connect the whole playable world before individual level polish. Use for game architecture, open worlds, multi-level campaigns, Unity 6, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, Blender, asset checks, animation, matched renders, offline HTML, automated playtesting, independent art review, visual regressions, Unity Test Framework, performance budgets and self-correction before review. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果、自动试玩、独立美术审查、性能实测、回归检测、修复复测 and 离线游戏验收."
+description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Connect the whole playable world before individual level polish. Use for game architecture, open worlds, multi-level campaigns, Unity 6, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, Blender, asset checks, animation, matched renders, offline HTML, game design direction, independent blind playtesting, game feel, world consistency, fault injection, procedural content, endurance runs, automated playtesting, independent art review, visual regressions, Unity Test Framework, performance budgets and self-correction before review. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果、游戏设计导演、独立玩法盲测、自动试玩、独立美术审查、性能实测、回归检测、修复复测 and 离线游戏验收."
 ---
 
 # Game3D Studio
@@ -17,6 +17,14 @@ Default to building the full intended game incrementally in one persistent proje
 ## Select reusable technology only for demonstrated gaps
 
 When evaluating external engines, shaders, assets, procedural generation, networking or packaging, read [source selection and qualification](references/source-selection.md). Inspect exact source and licences, validate compatible pinned dependencies, run isolated minimal reproductions and compare against the project's own baseline. Do not install a catalogue wholesale or claim an upstream demo is a verified capability. Separate the selection-workflow release gate from candidate admission: a missing upstream harness or target-device evidence keeps that candidate research-only/BLOCKED; never include it as a production dependency. Apply the shared asset contract and scene-owner/component protocol for complex environments where useful; use independent visual and runtime acceptance before expanding their use. Keep unavailable checks BLOCKED and preserve the existing playable world.
+
+## Direct and test player decisions
+
+Before a gameplay change read [play direction](references/play-direction.md). Put one player choice, visible cue, prediction, counterexample, recovery and rollback on the current card. Compare the smallest change with the prior route. The Creative Director owns the design decision. The QA Director arranges an independent first play at the first loop and when discovery or comprehension changes. Give a fresh participant only normal player access and a neutral brief. Preserve unaided mistakes. If independence is unavailable mark that observation BLOCKED. Keep, revise, revert or retest against the frozen prediction.
+
+Use six responsibilities as needed. The Technical Director owns feasibility and instrumentation, the World Director checks persistent consequences, the Art Director checks legibility and motion, and the Production Director preserves scope, budget, approvals and checkpoints. Combine responsibilities where appropriate without self-certifying blind play. Never require a fixed team, engine, model or paid service.
+
+Use [play systems](references/play-systems.md) selectively for world consistency, isolated fault injection, procedural content direction, game feel, bounded long autonomous play and permission-aware cross-project lessons. Keep project settings local. Use existing project evidence or the optional [design card](assets/design-card.json), `scripts/playtest.py` and `scripts/play_metrics.py`. Recheck [required first-play receipts](references/continuity.md#bind-an-independent-first-play) on resume.
 
 ## Build in this order
 
@@ -43,6 +51,7 @@ Start [automated verification](references/automation.md) with the first runnable
 | [Unity 6](references/unity6.md) | Check pinned EditMode and PlayMode results with `scripts/unity_tests.py`. Replay actions in the packaged player. Use existing telemetry or the optional development-only C# probe. Compare profiled CSVs with `scripts/frames.py`. |
 | [Three.js](references/three.md) | Drive real keys, touch or pointer input. Observe simulation outcomes and renderer counters. For offline single-file builds use `scripts/verify.py` for repeated journeys, reloads, image regions and separate timing runs. Preserve the project's runner for served games. |
 | [Blender and exported assets](references/verification.md) | Inspect the editable scene and export, render matched frames at contact and transitions, compare them with `scripts/review.py` and recheck the reimported asset in game. Label render time separately. |
+| [Independent blind play](references/play-direction.md) | Separate first impressions from automated replay. Check whether a fresh player discovers, acts and understands why. Report AI and human observations separately. |
 | [Independent art review](references/art-review.md) | At visual milestones and before final review prepare matched, shuffled views with `scripts/art_review.py`. Give a fresh reviewer only the task and packet, including motion where relevant. Record defects and limits, then rerender and repeat after fixes. |
 
 1. Freeze the approved baseline, revision, build, conditions, expected state, suite and budgets. Isolate saves. Run the changed route, a neighbour, failure, recovery and persistence from real controls. Check prior content as the world grows. Inspect the actual rendered result.
