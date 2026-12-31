@@ -16,6 +16,7 @@ import math
 from pathlib import Path
 import statistics
 import sys
+from types import SimpleNamespace
 
 MODES = ["Native-TAA"] + [f"{vendor}-{tier}" for tier in ("Quality", "Balanced", "Performance")
                          for vendor in ("DLSS", "FSR2")]
@@ -157,6 +158,8 @@ def analyse(args):
             results = {name: stats(values, args.p95_ms, nearest) for name, values in groups.items()}
             failures.extend(f"round {index} {k}" for k, v in results.items() if not v["within_p95_budget"])
             runs.append(dict(round=index, raw_sha256=digest, metadata_sha256=meta_digest, cases=results))
+            if getattr(args, "profile", None):
+                runs[-1]["series_sha256"] = signature
         except (ValueError, OSError, csv.Error) as exc:
             raise ValueError(f"Round {index} ({path.name}): {exc}") from exc
     medians = {k: statistics.median(r["cases"][k]["p95_ms"] for r in runs) for k in runs[0]["cases"]}
@@ -170,24 +173,97 @@ def analyse(args):
                 analyzer_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
 
 
+PROFILE = {"build", "device", "engine", "display", "quality", "clock", "route", "warmup"}
+
+
+def fields(pairs):
+    result = {}
+    for k, v in pairs:
+        require(k not in result, f"Repeated key {k}")
+        result[k] = v
+    return result
+
+
+def capture(a):
+    report = analyse(a)
+    if not a.profile:
+        return report
+    require(a.workload == "csv", "Use profiled comparison only for generic CSV")
+    text, sha = load(a.profile)
+    config = json.loads(text, object_pairs_hook=fields)
+    require(isinstance(config, dict) and set(config) == PROFILE | {"max_regression_pct"}
+            and all(isinstance(config[k], str) and config[k].strip()
+                    and not config[k].strip().startswith("REPLACE_") for k in PROFILE),
+            "Complete every field of the frame profile")
+    pct = config["max_regression_pct"]
+    require(type(pct) in (int, float) and math.isfinite(pct) and pct >= 0, "Invalid P95 tolerance")
+    require(all(p.parent.resolve() == a.out.parent.resolve() for p in [a.profile, *a.inputs]),
+            "Keep the profile, raw CSVs and receipt in one fresh directory per build")
+    report.update(build=config.pop("build"), conditions=config, profile_sha256=sha,
+                  profile_file=a.profile.name, csv_files=[p.name for p in a.inputs],
+                  comparison=None, diagnostic_passed=report["within_p95_budget"])
+    return report
+
+
+def replay(path, baseline=None):
+    """Recompute the entire profiled receipt from archived local inputs."""
+    saved = json.loads(load(path)[0], object_pairs_hook=fields)
+    def adjacent(name):
+        require(isinstance(name, str) and Path(name).name == name and name not in ("", ".", ".."),
+                "Use adjacent trace files")
+        return path.parent / name
+    args = SimpleNamespace(workload="csv", rounds=len(saved["rounds"]), count=saved["settings"]["count"],
+                           p95_ms=saved["limit_p95_ms"], profile=adjacent(saved["profile_file"]),
+                           inputs=[adjacent(f) for f in saved["csv_files"]], out=path)
+    try:
+        report = capture(args)
+    except csv.Error as exc:
+        raise ValueError("Invalid archived trace") from exc
+    if baseline:
+        compare(report, baseline)
+    require(report == saved, "Timing receipt, comparison, raw data or analyser changed")
+    return report
+
+
+def compare(report, path):
+    old = replay(path)
+    require(old["diagnostic_passed"] and len(old["rounds"]) == len(report["rounds"])
+            and all(report[k] == old[k] for k in ("conditions", "limit_p95_ms", "settings", "clock")),
+            "Need a passing baseline and matching profile, sample count, rounds and budget")
+    seen = {r["series_sha256"] for r in old["rounds"]}
+    require(all(r["series_sha256"] not in seen for r in report["rounds"]), "Baseline data reused")
+    before = old["median_p95_ms"]["scenario"]
+    delta = 100 * (report["median_p95_ms"]["scenario"] / before - 1)
+    passed = delta <= report["conditions"]["max_regression_pct"] + 1e-9
+    report["comparison"] = dict(baseline_sha256=load(path)[1], baseline_build=old["build"],
+                                median_p95_delta_pct=delta, within_tolerance=passed)
+    report["diagnostic_passed"] &= passed
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--workload", required=True, choices=("dreamlife09", "bayprobe", "csv"))
     p.add_argument("--count", type=int, help="Required intervals per generic CSV, at least 100")
     p.add_argument("--p95-ms", required=True, type=float, help="Maximum P95 in every case and round")
     p.add_argument("--rounds", type=int, default=3, help="Expected independent runs (default 3)")
+    p.add_argument("--profile", type=Path, help="CSV run profile beside raw data and receipt")
+    p.add_argument("--against", type=Path, help="Reviewed standalone profiled receipt, with original CSVs")
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("inputs", nargs="+", type=Path)
     args = p.parse_args()
     try:
-        result = analyse(args)
+        require(not args.against or args.profile, "--against requires --profile")
+        result = capture(args)
+        if args.against:
+            compare(result, args.against)
         payload = json.dumps(result, indent=2, allow_nan=False) + "\n"
         with args.out.open("x", encoding="utf-8") as fp:
             fp.write(payload)
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, KeyError, TypeError, OverflowError, IndexError) as exc:
         p.error(str(exc))
-    print("Diagnostic:", "over budget" if result["over_limit"] else "within budget", args.out)
-    return int(bool(result["over_limit"]))
+    passed = result.get("diagnostic_passed", result["within_p95_budget"])
+    print("Diagnostic:", "within limits" if passed else "over budget or regression", args.out)
+    return int(not passed)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,11 @@
+{
+  "build": "REPLACE_WITH_BUILD_ID",
+  "device": "REPLACE_WITH_DEVICE_OS_GPU_DRIVER_POWER",
+  "engine": "REPLACE_WITH_ENGINE_AND_GRAPHICS_API",
+  "display": "REPLACE_WITH_RESOLUTION_REFRESH_VSYNC_AND_CAP",
+  "quality": "REPLACE_WITH_PRESET_AND_INSTRUMENTATION",
+  "clock": "Stopwatch between consecutive Unity LateUpdate callbacks",
+  "route": "REPLACE_WITH_ROUTE_SEED_SAVE_AND_INPUT_REVISION",
+  "warmup": "REPLACE_WITH_WARMUP_POLICY",
+  "max_regression_pct": 5
+}

@@ -1,0 +1,63 @@
+{
+  "schema": "game3d/suite/v1",
+  "device": "Example only / Chromium / software WebGL / 640x360 / fixed dock",
+  "cases": [
+    {
+      "id": "recover",
+      "options": {"width":640, "height":360, "graphics":"software", "timeout":5000},
+      "steps": [
+        {"attribute":["#world","data-qa-phase","ready"]},
+        {"key":"ArrowLeft"},
+        {"attribute":["#world","data-qa-phase","grounded"]},
+        {"shot":"grounding"},
+        {"key":"r"},
+        {"attribute":["#world","data-qa-phase","ready"]},
+        {"attribute":["#world","data-qa-zone","dock"]},
+        {"shot":"restart"}
+      ],
+      "transitions": [[1,3],[3,6]],
+      "views": {
+        "grounding":{"rect":[40,50,560,260],"min_sd":8},
+        "restart":{"rect":[40,50,560,260],"min_sd":8,"max_changed":0.025}
+      }
+    },
+    {
+      "id": "return",
+      "options": {"width":640, "height":360, "graphics":"software", "timeout":5000},
+      "steps": [
+        {"attribute":["#world","data-qa-zone","dock"]},
+        {"key":"ArrowRight"},
+        {"attribute":["#world","data-qa-zone","bay"]},
+        {"attribute":["#world","data-qa-cargo","0"]},
+        {"key":"e"},
+        {"attribute":["#world","data-qa-cargo","1"]},
+        {"key":"ArrowLeft"},
+        {"attribute":["#world","data-qa-zone","dock"]},
+        {"attribute":["#world","data-qa-cargo","1"]},
+        {"reload":true},
+        {"attribute":["#world","data-qa-zone","dock"]},
+        {"attribute":["#world","data-qa-cargo","1"]},
+        {"attribute":["#world","data-qa-render-draws","6"]},
+        {"shot":"loaded"}
+      ],
+      "transitions": [[1,3],[4,6],[3,8]],
+      "views": {"loaded":{"rect":[40,50,560,260],"min_sd":8,"max_changed":0.025}}
+    },
+    {
+      "id": "crossing",
+      "options": {"width":640,"height":360,"graphics":"software","timeout":5000,
+                  "warmup":1,"seconds":2,"rounds":2},
+      "steps": [
+        {"attribute":["#world","data-qa-marker","start"]},
+        {"down":"ArrowUp"},
+        {"attribute":["#world","data-qa-phase","sailing"]},
+        {"sample":"travel"},
+        {"up":"ArrowUp"},
+        {"attribute":["#world","data-qa-phase","stopped"]},
+        {"attribute":["#world","data-qa-marker","crossed"]}
+      ],
+      "transitions": [[1,7],[3,6]],
+      "budget": {"p95_ms":50, "max_regression_pct":40}
+    }
+  ]
+}

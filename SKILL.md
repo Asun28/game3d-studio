@@ -1,6 +1,6 @@
 ---
 name: game3d-studio
-description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Connect the whole playable world before individual level polish. Use for game architecture, open worlds, multi-level campaigns, Unity, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, Blender, asset checks, animation, matched renders, offline HTML, automated playtesting, visual regressions, Unity Test Framework, performance budgets and self-correction before review. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果、自动试玩、回归检测、修复复测 and 离线游戏验收."
+description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Connect the whole playable world before individual level polish. Use for game architecture, open worlds, multi-level campaigns, Unity 6, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, Blender, asset checks, animation, matched renders, offline HTML, automated playtesting, independent art review, visual regressions, Unity Test Framework, performance budgets and self-correction before review. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果、自动试玩、独立美术审查、性能实测、回归检测、修复复测 and 离线游戏验收."
 ---
 
 # Game3D Studio
@@ -9,10 +9,10 @@ Default to building the full intended game incrementally in one persistent proje
 
 ## Start or resume
 
-1. Locate the authoritative source, project rules, playable build and saved handoff. For production work read [continuity](references/continuity.md) and use the existing project tracker or [plan template](assets/plan.json) with `scripts/world.py`. Compare the saved revision with actual changes. Never start an unrelated prototype because chat context is missing.
+1. Locate the authoritative source, applicable AGENTS.md and project rules, playable build and saved handoff. For production work read [continuity](references/continuity.md) and use the existing project tracker or [plan template](assets/plan.json) with `scripts/world.py`. Compare the saved revision with actual changes. Never start an unrelated prototype because chat context is missing.
 2. Recover the full brief, including unfinished promises. Identify the core loop, playable regions, transitions, major systems, player choices, endings or ongoing progression, target devices, input and budgets. Distinguish requested targets, proposed assumptions and observed results. Keep scope changes traceable. Avoid arbitrary counts or review scores as gates.
 3. Verify the pinned engine/editor, required build modules, source, assets, licences, entry point and test environment. Run a baseline when possible. If the intended build is blocked, record the exact gap and continue independent work such as simulation tests or level data. Ask only for missing decisions or access. Keep a surrogate clearly separate from target acceptance.
-4. Keep projects private unless publication is requested. Use existing rights-cleared tools and assets first. Respect permission and cost limits for external services, downloads, installs, paid runs and releases. Never send private assets to a service implicitly.
+4. Keep projects private unless publication is requested. Use existing rights-cleared tools and assets first. Respect permission and cost limits for external services, downloads, installs, paid runs and releases. Never send private assets to a service implicitly. When extra paid usage is excluded, stay within included tools and local execution. Do not buy credits, enable metered overage, invoke paid APIs, launch billed CI or cloud rendering, install paid assets or switch to a paid fallback. Keep a check pending if the only available route incurs extra charges.
 
 ## Build in this order
 
@@ -32,11 +32,19 @@ Use [engine and scale checks](references/production.md) when setting up or expan
 
 ## Verify every playable change before review
 
-Use [automated verification](references/automation.md) from the first runnable build. Adapt existing tests first. Keep a reusable suite with the project. Run it yourself, inspect what the player sees, diagnose failures, fix authorised source and replay the unchanged checks. A working menu or a successful build cannot establish gameplay. During read-only work preserve all failures and describe the smallest correction.
+Start [automated verification](references/automation.md) with the first runnable build. Select only the paths required by this project. Keep existing tools, budgets and delivery format. Assign complex physics and architecture to a strong reasoning model, routine code and tests to the available coding agent, and repeated comparisons to local scripts. Separate art judgement from implementation. Do not require named models or additional services.
 
-- Drive real controls and compare observable state before and after. Cover the changed behaviour, a neighbouring route and recovery. Keep timing runs separate from captures. Use the actual engine, device and budget for acceptance.
-- For trusted offline HTML use `scripts/verify.py` for repeated player inputs, saved state, screen regions and frame interval regressions. For Unity use project probes and `scripts/unity_tests.py` when the test framework is installed. Use `scripts/frames.py` for recorded native timings. Keep unavailable checks open.
-- Preserve failing evidence, baseline, test conditions and limits. Reject a fix that merely weakens the test. Recheck prior working paths on the repaired build. At major milestones give an independent reviewer the candidate, player task and raw evidence without revealing the expected verdict. Resolve findings and replay before handing over.
+| Path | Run and inspect |
+| --- | --- |
+| [Unity 6](references/unity6.md) | Check pinned EditMode and PlayMode results with `scripts/unity_tests.py`. Replay actions in the packaged player. Use existing telemetry or the optional development-only C# probe. Compare profiled CSVs with `scripts/frames.py`. |
+| [Three.js](references/three.md) | Drive real keys, touch or pointer input. Observe simulation outcomes and renderer counters. For offline single-file builds use `scripts/verify.py` for repeated journeys, reloads, image regions and separate timing runs. Preserve the project's runner for served games. |
+| [Blender and exported assets](references/verification.md) | Inspect the editable scene and export, render matched frames at contact and transitions, compare them with `scripts/review.py` and recheck the reimported asset in game. Label render time separately. |
+| [Independent art review](references/art-review.md) | At visual milestones and before final review prepare matched, shuffled views with `scripts/art_review.py`. Give a fresh reviewer only the task and packet, including motion where relevant. Record defects and limits, then rerender and repeat after fixes. |
+
+1. Freeze the approved baseline, revision, build, conditions, expected state, suite and budgets. Isolate saves. Run the changed route, a neighbour, failure, recovery and persistence from real controls. Check prior content as the world grows. Inspect the actual rendered result.
+2. Profile separately on target hardware without concurrent captures or competing runs. Use [same-build controls](references/automation.md#check-timing-repeatability) and `scripts/repeatability.py` to detect noisy measurements. Check absolute budgets and regression against the reviewed baseline. Keep raw traces and conditions. Software rendering, Editor tests and short diagnostics have limited scope.
+3. Retain the first failure. Identify its cause, repair authorised source, replay unchanged checks and compare the repaired build to the same baseline. Preserve the rollback path. Never lower a threshold or refresh a reference to clear a failure. During read-only work report the smallest correction.
+4. Record PASS, FAIL or BLOCKED per requirement, with separate art findings and human sign-off. A recorded baseline is not a pass. Use [checkpoint attachments](references/continuity.md#bind-art-timing-and-editor-evidence) to recheck cited results on resume. Reopen affected checks if source, conditions or evidence change.
 
 ## Run the lightweight AIDLC loop
 

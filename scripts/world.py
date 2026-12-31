@@ -124,6 +124,61 @@ def evidence(root, name):
     return hashlib.sha256(data).hexdigest(), data
 
 
+def check_attachments(root, proof):
+    """Re-check any cited specialist evidence. Old proofs work without attachments."""
+    def linked(ref):
+        sha, payload = evidence(root, ref["path"])
+        require(sha == ref["sha256"], "Changed attachment")
+        return (root / ref["path"]).resolve(), json.loads(payload.decode("utf-8-sig"), object_pairs_hook=unique)
+
+    if "art_review" in proof:
+        from art_review import evaluate
+        path, art = linked(proof["art_review"])
+        require(art["status"] == "CLEAR" and art["build"] == proof["build"]
+                and art == evaluate(path.parent, art["response"]), "Art review missing or no longer clear")
+    if "frame_run" in proof:
+        import frames
+        ref = proof["frame_run"]
+        path, timing = linked(ref)
+        base = linked(ref["baseline"])[0] if "baseline" in ref else None
+        require(timing["build"] == proof["build"] and timing["diagnostic_passed"] is True
+                and timing == frames.replay(path, base), "Timing evidence invalid or over limits")
+    if "timing_control" in proof:
+        import repeatability
+        from types import SimpleNamespace
+        ref = proof["timing_control"]
+        _, noise = linked(ref)
+        original, _ = linked(ref["reference"])
+        control, _ = linked(ref["control"])
+        if original.name == "verify.json":
+            _, candidate = linked(proof["verified_suite"])
+            expected = candidate["baseline"]
+            require(control.name == "verify.json", "Expected browser control receipt")
+            original, control = original.parent, control.parent
+        else:
+            expected = proof["frame_run"]["baseline"]["sha256"]
+        args = SimpleNamespace(baseline=original, control=control, max_noise_pct=noise["max_noise_pct"])
+        require(expected == noise["reference_sha256"] and noise["stable"] is True
+                and noise == repeatability.evaluate(args), "Unstable control or incorrect reference")
+    if "editor_runs" in proof:
+        import unity_tests
+        runs = proof["editor_runs"]
+        require(isinstance(runs, list) and runs, "Missing Editor runs")
+        modes = set()
+        for ref in runs:
+            path, row = linked(ref)
+            mode = row["mode"]
+            require(mode in ("EditMode", "PlayMode") and mode not in modes
+                    and row["schema"] == "game3d/unity/v1" and row["status"] == "PASS" and row["exit"] == 0
+                    and row["source"] == proof["source"] and row["required"], "Invalid Unity receipt")
+            modes.add(mode)
+            results = unity_tests.inspect_results(path.with_name("results.xml"), row["required"])
+            require(results["xml_passed"] and all(row[k] == v for k, v in results.items()), "Unity results changed")
+            if "log_sha256" in row:
+                log = path.with_name("editor.log")
+                require(not log.is_symlink() and unity_tests.digest(log) == row["log_sha256"], "Editor log changed")
+
+
 def checked_evidence(root, name):
     sha, data = evidence(root, name)
     proof = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique)
@@ -142,6 +197,10 @@ def checked_evidence(root, name):
                     "Invalid replay evidence path")
             actual, _ = evidence(root, str(rel.parent / path))
             require(actual == expected, f"Replay file changed: {path}")
+    try:
+        check_attachments(root, proof)
+    except (ImportError, SyntaxError, IndexError, OverflowError, RecursionError) as exc:
+        raise ValueError("Cannot validate evidence attachment") from exc
     return sha, proof
 
 

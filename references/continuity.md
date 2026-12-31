@@ -53,3 +53,21 @@ Use `python3 "$S/world.py" --root "/path/to/game" next` from another directory. 
 ## Bind a reviewed browser replay to a checkpoint
 
 When storing an automated browser replay with the project, use its HTML SHA-256 as the build ID. Add a top-level `"verified_suite":{"path":"game3d/evidence/test2/verify.json","sha256":"…"}` to the compact proof above. Copy the digest from verify.sha256. Include the actual case ID, observed player consequence and unresolved limitations in the proof. Keep that proof outside the immutable run directory. The tracker checks the PASS receipt, matching build and recorded file digests at save and resume. Preserve raw files with exact line endings. Missing or modified replay data reopens the check. A passing replay alone never signs off the whole world or a release.
+
+## Bind art, timing and Editor evidence
+
+For the checks you actually ran, add the corresponding optional fields to the top level of a compact proof. Each link has a project-relative `path` and the exact file `sha256`. Preserve the original directory layout. Only reference results for this build, source and card. Use actual hashes instead of the illustrative ellipses.
+
+```json
+{
+  "art_review":{"path":"quality/art01/receipt.json","sha256":"…"},
+  "frame_run":{"path":"quality/current/frames.json","sha256":"…",
+               "baseline":{"path":"quality/known/frames.json","sha256":"…"}},
+  "timing_control":{"path":"quality/noise.json","sha256":"…",
+                    "reference":{"path":"quality/known/frames.json","sha256":"…"},
+                    "control":{"path":"quality/control/frames.json","sha256":"…"}},
+  "editor_runs":[{"path":"quality/play01/unity.json","sha256":"…"}]
+}
+```
+
+Use `art_review` for the matching player or asset review. Keep its packet and private record together. Use `frame_run` for profiled CSV only. Omit its `baseline` only for absolute checks without comparison. For performance comparisons attach the `timing_control` receipt from [repeatability.py](automation.md#check-timing-repeatability) with reference and unchanged-build control links. For web runs link each run's `verify.json` and the candidate via `verified_suite`. A noisy or unrelated reference blocks the cited proof. Keep functional observations separate from any blocked performance claim. Supply one `editor_runs` link per applicable mode and retain the XML and any recorded log. Editor receipts bind to source, player evidence to build. Checkpoint save and resume re-evaluate cited evidence. Missing, changed or failed attachments invalidate their proof. Keep the matching analyser version to reproduce it. Preserve older proofs. Omitting a link does not verify a required check. Explicitly block any outstanding requirement and keep a separate record of human decisions.
