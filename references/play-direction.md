@@ -6,16 +6,16 @@ Use the project's brief and current milestone. For design advice, describe the p
 
 | Responsibility | Decision and handoff |
 | --- | --- |
-| Creative Director (game design) | Choose the player experience and one testable prediction. Name the alternative explanation. Ask QA for evidence and decide what to keep, revise, remove or retest. |
-| Technical Director | Estimate feasibility on the existing stack. Provide a reversible implementation, instrumentation, agreed budgets and a clean player build. |
-| World Director | Trace the choice across regions, agents, generated content, saves and return visits. Give QA the invariants and exceptional seeds privately. |
-| Art Director | Make intent legible through framing, animation, sound and accessible equivalents. Check motion at play speed. Arrange a separate independent art review. |
-| QA Director | Arrange fresh play without briefing the participant on the solution. Keep first attempts separate from scripted, fault and endurance tests. Report failed observations and uncertainty. |
-| Production Director | Reconcile scope, cost, rights, evidence, dependencies and checkpoints. Preserve human approvals, schedule the next experiment and keep a working rollback. |
+| Game Director (Creative Director) | Define the intended decision, experience, alternative explanation and evidence that would change the design. Decide what to keep, revise, revert or retest. |
+| Gameplay Designer | Prototype the competing actions, costs, feedback, difficulty and recovery. Own the World Director duties for regions, agents, economies, generation, save state and later consequences. Give QA invariants and difficult seeds privately. |
+| Technical Director | Compare current options with the existing stack. Deliver a reversible implementation, measurement points, budgets and a clean player build. |
+| Art Director | Make the cue and outcome legible in motion with sound and accessible alternatives. Arrange independent visual review separately. |
+| Player Experience Tester | Use a fresh human or unbriefed AI context. Play freely, record first actions, mistakes, recovery and explanation. Never see the design card, expected answer or prior scores before play. |
+| QA & Release Director | Combine QA Director and Production Director duties. Freeze the protocol and evidence, arrange independent play, verify regressions and report uncertainty. Protect approvals, budget, rights, dependencies, checkpoints and rollback. |
 
 A single operator can perform multiple duties. Protect genuine independence on the tests that require it. Never count a change of role or a scripted bot as an independent participant. Resolve conflict using the user's scope, evidence and safety constraints. Keep dissent and inconclusive results visible. Do not spend more, change technology or expand scope to settle a disagreement.
 
-## Creative Director · before implementation
+## Game Director · before implementation
 
 1. Recover the target player, desired feeling and meaningful verb. Describe the current friction with one actual moment. For new games mark the baseline unknown. State one thing to protect, e.g. freedom to ignore an optional mystery.
 2. Sketch two plausible player actions or timings, what each costs, the visible consequence and a safe way to try again. For a linear experience compare acting with waiting or missing the cue. Remove a proposed feature if the player would make the same decision for the same reason without it.
@@ -25,7 +25,7 @@ A single operator can perform multiple duties. Protect genuine independence on t
 
 **Worked example.** A player delivers cargo over a swaying bridge but never tries a safer lift. Test whether a tilted crate and cable creak make the risk readable. Compare with an otherwise identical crossing using separate fresh participants. Watch whether the player checks the load and deliberately changes route. A lucky ride or rote following of an arrow leaves the hypothesis unsupported. If both routes feel identical, change the cost or consequence before adding more signs. Protect the fast route and replay dropping, retrying and reloading the crate.
 
-## QA Director · independent first play
+## Player Experience Tester and QA & Release Director · independent first play
 
 - Use the first runnable loop, changed onboarding, unfamiliar mechanics or milestones where comprehension matters. Select the intended audience, access needs, clean profile and stopping rule. Predeclare the number of trials appropriate to the question and the aggregation rule. Report available and missing trials. Use different fresh participants for variants, fixes and first encounters. Returning players can test retention separately.
 - Give a new human or a fresh AI context with no inherited conversation just a neutral brief and the normal play surface. Keep the solution, hidden target, route, event log, test hooks, filenames that reveal the answer, previous findings and scores private. Use a neutral launch name. Allow the game's own tutorials, accessibility support and normal input. Never expose source, debug overlays, DOM inspection, console, memory, telemetry or privileged navigation. If the participant needs those tools to proceed, record the limitation.
@@ -50,7 +50,7 @@ Keep what the evidence supports, revise or revert a demonstrated miss, and retes
 
 ## Optional local record
 
-Use an equivalent project process or Python 3.10+ with no added packages. Set `S` to the skill's scripts directory. Adapt [the example design card](../assets/design-card.json) to your project. Replace every example value, including `unbuilt`. Use the exact production card ID, immutable source and build IDs, and distinct ASCII pseudonyms for everyone exposed to the solution in `team`. Set `max_actions` to the planned number of player actions or meaningful input groups. Define groups before play. Use a separate folder per participant.
+Use an equivalent project process or Python 3.10+ with no added packages. Set `S` to the skill's scripts directory. Adapt [the example design card](../assets/design-card.json) to your project. Replace every example value, including `unbuilt`. Use the exact production card ID, immutable source and build IDs, and distinct ASCII pseudonyms for everyone exposed to the solution in `team`. Set `max_actions` to the planned number of player actions or meaningful input groups. Define groups before play. Use a separate folder per participant. Before play allocate a unique opaque pseudonym to each participant and record the assignment privately. Optionally set `"assigned_tester": "P007"` in the private card before preparation to enforce that alias. Tell the tester only their alias separately. If two sessions supply the same name, set the duplicate aside and start a fresh trial. Do not relabel a response to make it pass.
 
 ```sh
 D=quality/first01

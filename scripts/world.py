@@ -86,6 +86,11 @@ def compile_plan(plan):
         require(type(card.get("blind_play", False)) is bool and not any(
             field != "blind_play" and re.fullmatch(r"blind[-_ ]?plays?", field, re.I) for field in card
         ), f"Use the boolean blind_play flag for {key}")
+        require(not any(field != "blind_kind" and re.fullmatch(r"blind[-_ ]?kinds?", field, re.I)
+                        for field in card), f"Use blind_kind for {key}")
+        if "blind_kind" in card:
+            require(card.get("blind_play") and card["blind_kind"] in ("human", "ai"),
+                    f"blind_kind requires blind_play and either human or ai for {key}")
         tasks[key] = (phase, check, needs)
     for phase in PHASES:
         require(any(p == phase for p, _, _ in tasks.values()), f"Add an acceptance card for {phase}")
@@ -110,6 +115,8 @@ def compile_plan(plan):
             scope = [geography, scope]
         if cards.get(key, {}).get("blind_play"):
             scope = [scope, "first-play/v1"]
+            if "blind_kind" in cards[key]:
+                scope.append(cards[key]["blind_kind"])
         signatures[key] = digest([identity, scope, [signature(dep) for dep in needs]])
         visiting.remove(key)
         return signatures[key]
@@ -232,6 +239,8 @@ def check_card(plan, key, proof, review, source, build):
     if card.get("blind_play"):
         require(review and review["card"] == key and review["prediction"] == card["check"],
                 f"Need independent first play matching the frozen prediction for {key}")
+        if "blind_kind" in card:
+            require(review["kind"] == card["blind_kind"], f"Wrong participant kind for {key}")
 
 
 def verify_proof(root, args, plan, state):
@@ -281,14 +290,16 @@ def report(root, plan, tasks, signatures, state):
         visited = reach(plan["start"], valid_links)
         invalid = {k for k in passed if not set(tasks[k][2]) <= passed}
         invalid.update(k for k in passed if k.startswith(("area:", "go:")) and k.split(":")[1] not in visited)
+        # The sweep and release have implicit dependencies. Propagate losses to their consumers too.
+        if "WORLD" in passed and any(k not in passed for k, task in tasks.items()
+                                     if task[0] in ("foundation", "world") and k != "WORLD"):
+            invalid.add("WORLD")
+        if "FINAL" in passed and len(passed) != len(tasks):
+            invalid.add("FINAL")
         if not invalid:
             break
         passed -= invalid
         stale.update(dict.fromkeys(invalid, "dependency incomplete"))
-    if any(k not in passed for k, task in tasks.items() if task[0] in ("foundation", "world") and k != "WORLD"):
-        passed.discard("WORLD")
-    if len(passed - {"FINAL"}) != len(tasks) - 1:
-        passed.discard("FINAL")
     links, reached = valid_links, visited
     playable = {area for area in reached if "area:" + area in passed}
     phase, choices = "complete", []
@@ -330,14 +341,38 @@ def write(path, state):
 def run(args):
     root = args.root.resolve()
     directory = root / "game3d"
-    path = directory / "checkpoint.json"
-    require(not directory.is_symlink() and not path.is_symlink(), "Use a real game3d directory and checkpoint")
-    plan = read(directory / "plan.json")
-    tasks, signatures = compile_plan(plan)
+    require(not directory.is_symlink(), "Use a real game3d directory")
+    if args.command != "save":
+        return run_snapshot(args, root)
+    # Atomic replacement alone would lose one of two concurrent read-modify-write operations.
+    lock = directory / ".checkpoint.lock"
+    try:
+        lock.mkdir()
+    except FileExistsError:
+        raise ValueError("Checkpoint locked. Check for another writer and re-read before retrying.") from None
+    try:
+        return run_snapshot(args, root)
+    finally:
+        lock.rmdir()
+
+
+def snapshot(path):
+    require(not path.is_symlink(), "Use a real checkpoint")
+    plan = read(path.with_name("plan.json"))
     state = read(path) if path.exists() else dict(schema=1, game=plan["game"], source=None,
                                                  build=None, passed={}, blocked={}, note="")
+    return plan, state, digest([plan, state])
+
+
+def run_snapshot(args, root):
+    path = root / "game3d" / "checkpoint.json"
+    plan, state, revision = snapshot(path)
+    tasks, signatures = compile_plan(plan)
     require(state["game"] == plan["game"], "Different game. Reconcile the project first.")
     if args.command == "save":
+        expected = getattr(args, "expect_revision", None)
+        require(expected is None or expected == revision,
+                "Stale revision. Run next and reconcile the plan and checkpoint before saving.")
         require(all(map(nonempty, (args.source, args.build, args.note))), "Supply --source, --build and --note")
         require(bool(args.passed) == bool(args.proof), "Pair --passed with --proof")
         require(not args.passed or args.build.strip().lower() != "unbuilt", "Cannot pass an unbuilt candidate")
@@ -380,9 +415,11 @@ def run(args):
             premature = [k for k in args.passed if PHASES.index(tasks[k][0]) > limit
                          or k == "FINAL" or (k == "WORLD" and limit <= 1)]
             require(not premature, f"Finish {result['phase']} checks before accepting {premature}")
+        require(snapshot(path)[2] == revision, "Plan or checkpoint changed during save. Reconcile before retrying.")
         write(path, state)
     elif args.source and args.source != state["source"]:
         raise ValueError("Source differs from checkpoint. Reconcile edits and replay before resuming.")
+    result["revision"] = digest([plan, state])
     return result
 
 
@@ -394,6 +431,7 @@ def main():
     save = sub.add_parser("save")
     for name in ("source", "build", "note"):
         save.add_argument("--" + name, required=True)
+    save.add_argument("--expect-revision", help="Require the plan and checkpoint revision returned by next")
     save.add_argument("--passed", nargs="+", default=[])
     save.add_argument("--proof")
     save.add_argument("--block", nargs=2, metavar=("ID", "REASON"), action="append", default=[])

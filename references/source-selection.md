@@ -1,6 +1,14 @@
 # Select and qualify reusable game technology
 
-Use this guide only when the project has a demonstrated capability gap (engine choice, procedural assets, rendering, input, distribution or multiplayer). This is a candidate catalogue, not a dependency list. An open repository, star count, demo or an agent's claim is not proof that it fits the project.
+## Current recommendations
+
+Offer a short recommendation at kickoff, on request, at a platform or milestone change, or when profiling exposes a costly path. Revisit after a relevant release, compatibility or security change. Routine changes can reuse dated research while its assumptions still hold. Use public, non-identifying search terms. If live sources are unavailable, date the last verified snapshot and leave current status unknown.
+
+1. Start from this game's players, team skills, delivery format, devices, budget and pinned tools. Preserve explicit requirements. Include improving the current implementation or built-ins as the control. A new project can use a minimal reference scene.
+2. Check the official release notes, support window, migration guide and security notices. Inspect relevant upstream code, technical papers and reproducible benchmarks. Cite direct links, versions, dates and the actual technique. Distinguish the latest **compatible stable** release from previews and research. Vet code, assets and rights separately. Never infer suitability from stars or a demo.
+3. Rank only credible alternatives by the player-visible benefit and cost of adoption. Include platform gaps, build size, loading, input and frame latency, memory, energy, offline needs, maintenance, lock-in and save compatibility where relevant. For new technology consider adopting just the technique behind an adapter.
+4. Write one compact recommendation in the existing project record. Include review date and sources, baseline and candidate revisions, reason, predicted versus measured delta, risks, migration effort, no-extra-cost experiment, acceptance and rollback, and a trigger for review. Label **keep**, **pilot**, **eligible** or **blocked**. Mention a promising but unproven improvement as a pilot. Keep pins intact until the change is in scope and verified. Respect decisions to defer.
+5. Run the smallest relevant comparison from [play systems](play-systems.md#automated-performance-optimisation). For example, compare clustered instances with the current individual draws on one dense street. Check CPU time, frame tails, memory, selection, moving objects, culling and matched views. New engine versions require explicit profiles and migration checks. Keep any unsupported target or non-reproducible claim open.
 
 ## Selection order
 

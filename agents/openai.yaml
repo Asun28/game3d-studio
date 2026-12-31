@@ -1,9 +1,9 @@
 interface:
-  display_name: "Game3D Studio"
-  short_description: "跨会话续做 3D 游戏，打通全地图，验证玩法设计、独立盲测、美术、性能和回归"
-  default_prompt: "请用 $game3d-studio 按本项目的技术栈与范围续做，先明确玩家选择与预期体验，安排独立玩法盲测、自动试玩、美术审查与性能回归，保留证据和下一步，不使用额外付费额度。"
-  icon_small: "assets/icon.svg"
-  icon_large: "assets/icon.svg"
+  display_name: Game3D Studio
+  short_description: 跨会话续做 3D 游戏，打通全地图，验证玩法设计、独立盲测、美术、性能和回归
+  default_prompt: 请用 $game3d-studio 按本项目需求续做，主动推荐有依据的新技术并对照实测，保留回退方案，先明确玩家选择与预期体验，安排独立玩法盲测、自动试玩、美术审查与性能回归，保留证据和下一步，不使用额外付费额度。
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
 policy:
   products:
   - chatgpt

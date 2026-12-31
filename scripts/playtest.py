@@ -59,13 +59,16 @@ def identity(name):
 
 def validate(card):
     text_fields(card, FIELDS)
-    require(set(card) == {*FIELDS, "team", "max_actions"}, "Unexpected or missing design field")
+    require(set(card) - {"assigned_tester"} == {*FIELDS, "team", "max_actions"}, "Unexpected or missing design field")
     require(card["build"].lower().strip() != "unbuilt", "Use a playable build")
     require(type(card["max_actions"]) is int and 0 < card["max_actions"] <= 10000,
             "Set a bounded positive action limit")
     team = card["team"]
     require(isinstance(team, list) and team and len({identity(x) for x in team}) == len(team),
             "List distinct authors and anyone already briefed")
+    if "assigned_tester" in card:
+        require(identity(card["assigned_tester"]) not in {identity(x) for x in team},
+                "Assigned tester has prior exposure")
 
 
 def packet(trial, limit):
@@ -119,6 +122,9 @@ def evaluate(folder, frozen):
             response["trial"] == review["trial"] == trial, "Wrong response or trial")
     require(identity(response["tester"]) not in {identity(x) for x in card["team"]},
             "Choose an independent participant")
+    if "assigned_tester" in card:
+        require(identity(response["tester"]) == identity(card["assigned_tester"]),
+                "Participant does not match the frozen assignment")
     require(response["kind"] in ("ai", "human") and response["first_play"] is True
             and response["player_view_only"] is True and response["clean_start"] is True
             and response["outside_help"] is False, "Missing or contaminated first play")

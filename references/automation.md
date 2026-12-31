@@ -2,6 +2,13 @@
 
 Use the project's established tests when they cover the behaviour. These commands add repeatable checks to gaps. Set `S` to this skill's absolute scripts directory. Use Python 3.10+, trusted local builds, new output directories and disposable save profiles. Avoid personal data in captures and logs. Never install tools or run untrusted game code implicitly.
 
+## Verify the verifiers
+
+- Use explicit exceptions or non-zero exits for all checks. Python optimisation removes bare `assert` statements. Check both the exit status and the expected current receipt. Reject missing, stale, partial or contradictory evidence. Include the reason and first failing action. Use new output paths for every run.
+- For changed probes run one known-good case and a deliberately broken counterpart. Require the expected failure reason. Test under ordinary Python, `-O` and `-OO`. A broken tool, timeout or missing dependency never counts as catching the intended failure.
+- Run `python3 -B -m unittest discover -s "$S" -p 'test_*.py'` from a trusted workspace. Repeat with `-O` and `-OO` before `-m`. Set `GAME3D_CHROME` to a trusted local Chromium executable for optional Playwright checks. Report skips. These include synthetic controls only. Repeat relevant real [source pilots](source-audit-2027-01-01.md) separately with verified inputs.
+- For Blender use `--factory-startup --disable-autoexec --python-exit-code 17` before `--python`. Require the script's final success markers and inspect the actual rendered pixels and saved scene. A changed file hash alone can reflect metadata. The single-file probe uses a known fixture's sample function. Confirm real game output through independent captures as well.
+
 ## Choose the right evidence
 
 1. Take the next production card. Define what the player must see or change, the expected failure and recovery, and the prior path that must keep working. Record the source revision including edits, executable or HTML digest, scene, seed or save, inputs, hardware, renderer, quality settings, viewport, clock, sample plan and limits before measuring.
