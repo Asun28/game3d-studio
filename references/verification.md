@@ -28,6 +28,8 @@ Only for the original Karori Library diagnostic, use `game3d.py pair studio/Karo
 
 ## Play a local HTML build
 
+For repeatable gameplay, visual and timing checks use [automated verification](automation.md). The lower-level runner below also supports isolated smoke checks.
+
 Use an existing trusted Playwright Python environment and Chromium. Set `CHROMIUM` or pass `--chromium` as an absolute trusted executable path if needed. Each round launches a fresh browser with networking disabled and service workers blocked. Use only trusted HTML. No plan means only loading and one screenshot. Define a plan from real controls and expected visible outcomes. A passing plan covers its steps only.
 
 ```json
@@ -41,7 +43,7 @@ Use an existing trusted Playwright Python environment and Chromium. Set `CHROMIU
 ]
 ```
 
-Save an adapted JSON array. Use CSS selectors. Steps accept click, tap (needs --touch), key, enabled, visible, hidden, text with [selector,substring], wait_ms, shot and sample. Give each shot and sample a unique short ASCII name. Check failure, recovery, actual success and restart where appropriate. Prefer visible state assertions over sleeps. A missing element also satisfies hidden. Check visible before relying on hidden for a transition.
+Save an adapted JSON array. Use CSS selectors. Steps accept click, tap (needs --touch), key, enabled, visible, hidden, text with [selector,substring], wait_ms, shot and sample. Use exact with [selector,renderedText] or attribute with [selector,name,value] for a visible state. Use down and up with the same key name to hold across steps. For canvas use click_at or tap_at with [x,y] in viewport CSS pixels. Use {"reload":true} with all keys up to test same-tab persistence. Give each shot and sample a unique short ASCII name. Check failure, recovery, actual success and restart where appropriate. Prefer visible state assertions over sleeps. A missing element also satisfies hidden. Check visible before relying on hidden for a transition.
 
 ```sh
 python3 "$S/check_game.py" old.html --plan route.json --out old-run

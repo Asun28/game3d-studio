@@ -1,0 +1,178 @@
+{
+  "schema": "game3d/suite/v1",
+  "device": "Linux x64 / isolated Chromium / SwiftShader / fresh offline game",
+  "cases": [
+    {
+      "id": "Karori-Ben",
+      "options": {
+        "width": 640,
+        "height": 400,
+        "graphics": "software",
+        "timeout": 18000,
+        "rounds": 2
+      },
+      "steps": [
+        {
+          "visible": "#dropIn"
+        },
+        {
+          "click": "#dropIn"
+        },
+        {
+          "visible": "#street"
+        },
+        {
+          "hidden": "#shLoad"
+        },
+        {
+          "exact": [
+            "#shHeading",
+            "把电池送到商场"
+          ]
+        },
+        {
+          "key": "q"
+        },
+        {
+          "exact": [
+            "#shHeading",
+            "把电池交给 Ben"
+          ]
+        },
+        {
+          "shot": "choice"
+        },
+        {
+          "key": "Escape"
+        },
+        {
+          "text": [
+            "#dialogTitle",
+            "停在这里"
+          ]
+        },
+        {
+          "click": "#backToStreet"
+        },
+        {
+          "hidden": "#dialog"
+        },
+        {
+          "key": "m"
+        },
+        {
+          "visible": "#worldResume"
+        },
+        {
+          "hidden": "#street"
+        },
+        {
+          "key": "m"
+        },
+        {
+          "visible": "#street"
+        },
+        {
+          "exact": [
+            "#shHeading",
+            "把电池交给 Ben"
+          ]
+        },
+        {
+          "exact": [
+            "#shTime",
+            "17:30"
+          ]
+        },
+        {
+          "down": "Space"
+        },
+        {
+          "text": [
+            "#shE",
+            "和Ben交谈"
+          ]
+        },
+        {
+          "up": "Space"
+        },
+        {
+          "key": "e"
+        },
+        {
+          "text": [
+            "#exchange h2",
+            "Ben"
+          ]
+        },
+        {
+          "click": "#giveItem"
+        },
+        {
+          "click": "#takeItem"
+        },
+        {
+          "exact": [
+            "#shTime",
+            "17:35"
+          ]
+        },
+        {
+          "exact": [
+            "#shHeading",
+            "在图书馆站等 Ben"
+          ]
+        },
+        {
+          "shot": "delivered"
+        }
+      ],
+      "transitions": [
+        [
+          5,
+          7
+        ],
+        [
+          19,
+          27
+        ],
+        [
+          18,
+          28
+        ]
+      ],
+      "views": {
+        "choice": {
+          "rect": [
+            155,
+            145,
+            310,
+            170
+          ],
+          "min_sd": 15,
+          "max_changed": 0.18
+        },
+        "delivered": {
+          "rect": [
+            155,
+            145,
+            310,
+            170
+          ],
+          "min_sd": 15
+        },
+        "objective": {
+          "shot": "choice",
+          "rect": [
+            10,
+            25,
+            165,
+            46
+          ],
+          "min_sd": 15,
+          "max_changed": 0.02
+        }
+      }
+    }
+  ]
+}

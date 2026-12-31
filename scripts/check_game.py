@@ -2,7 +2,7 @@
 A plan is a JSON array. Use explicit actions and observable assertions, no JS.
 No installation, site publication, or permanent browser profile.
 """
-import argparse,hashlib,json,math,os,platform,statistics,sys,time
+import argparse,hashlib,json,math,os,platform,re,statistics,sys,time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -17,23 +17,77 @@ def write(file,obj):
         json.dump(obj,fp,ensure_ascii=False,indent=2,allow_nan=False)
         fp.write('\n')
 
-def validate_plan(steps):
+def unique(pairs):
+    obj={}
+    for k,v in pairs:
+        if k in obj:raise ValueError('Duplicate step key '+k)
+        obj[k]=v
+    return obj
+
+def physical_key(key):
+    if re.fullmatch('[A-Za-z]',key):return 'Key'+key.upper()
+    if re.fullmatch('[0-9]',key):return 'Digit'+key
+    if key in ('Shift','Alt','Control','Meta'):return key+'Left'
+    return key
+
+def validate_plan(steps,width=4096,height=4096,touch=None):
     if not isinstance(steps,list) or not (1<=len(steps)<=300):raise ValueError('Use 1..300 steps')
-    shots=set()
+    shots=set();held={}
     for step in steps:
         if not isinstance(step,dict) or len(step)!=1: raise ValueError('Each step is one JSON key')
         op,v=next(iter(step.items()))
+        if op in ('tap','tap_at') and touch is False:raise ValueError(op+' requires --touch')
         if op=='wait_ms':
             if type(v)!=int or not 0<=v<=15000:raise ValueError('wait_ms outside 0..15000')
-        elif op=='text':
-            if not isinstance(v,list) or len(v)!=2 or not all(isinstance(s,str) and s.strip() for s in v):raise ValueError('text needs [selector,substring]')
+        elif op in ('text','exact','attribute'):
+            count=3 if op=='attribute' else 2
+            if (not isinstance(v,list) or len(v)!=count or not all(isinstance(s,str) for s in v)
+                    or not v[0].strip() or (op!='attribute' and not v[1].strip())):
+                raise ValueError(op+' needs a selector and expected value, with the attribute name between if applicable')
+            if op=='attribute' and not re.fullmatch(r'[A-Za-z_:][A-Za-z0-9_.:-]*',v[1]):
+                raise ValueError('Invalid attribute name')
+        elif op in ('click_at','tap_at'):
+            if (not isinstance(v,list) or len(v)!=2 or not all(type(n)==int for n in v)
+                    or not (0<=v[0]<width and 0<=v[1]<height)):
+                raise ValueError(op+' needs integer [x,y] inside the viewport')
+        elif op=='reload':
+            if v is not True or held:raise ValueError('reload needs true and no held keys')
+        elif op in ('down','up'):
+            if not isinstance(v,str) or not re.fullmatch(r'[A-Za-z0-9]{1,40}|[^\s+]',v):
+                raise ValueError(op+' needs one key, e.g. KeyW')
+            key=physical_key(v)
+            if op=='down':
+                if key in held:raise ValueError('Already holding '+v)
+                held[key]=v
+            elif held.pop(key,None)!=v:raise ValueError('No matching down for '+v)
         elif op in ('click','tap','visible','hidden','enabled','key','shot','sample'):
             if not isinstance(v,str) or not v.strip() or len(v)>400:raise ValueError('Empty or very long step')
+            if op=='key' and any(physical_key(k) in held for k in v.split('+')):
+                raise ValueError('Release held keys before pressing them')
             if op in ('shot','sample'):
                 if not v.isascii() or not v.replace('-','').replace('_','').isalnum() or len(v)>48 or v.lower() in shots:raise ValueError('Use unique short ASCII names for samples and shots')
                 shots.add(v.lower())
-        else:raise ValueError('Unknown action '+op)
+        else:raise ValueError('Unknown action '+str(op))
+    if held:raise ValueError('Missing up for '+', '.join(held.values()))
     return steps
+
+def observe(loc,op,v,row,timeout):
+    # Keep the exact value that satisfied the assertion, even on a changing HUD.
+    deadline=time.monotonic()+timeout/1000
+    def left():return max(1,math.ceil((deadline-time.monotonic())*1000))
+    def normal(s):return ' '.join(s.replace('\u200b','').replace('\xad','').split())
+    if op=='text' and not normal(v[-1]):raise ValueError('Empty normalised text')
+    actual=None
+    while time.monotonic()<deadline:
+        loc.wait_for(state='visible',timeout=left())
+        if op=='attribute':actual=loc.get_attribute(v[1],timeout=left())
+        elif op=='text':actual=loc.text_content(timeout=left()) or ''
+        else:actual=loc.inner_text(timeout=left())
+        row['observed']=None if actual is None else actual[:460]
+        if (normal(v[-1]) in normal(actual) if op=='text' else actual==v[-1]):return
+        if left()<=5:break
+        loc.page.wait_for_timeout(min(40,left()))
+    raise AssertionError(f'{op} expected {v[-1][:150]!r}, observed {str(actual)[:150]!r}')
 
 def stats(series):
     values=sorted(series)
@@ -45,7 +99,7 @@ def stats(series):
 def sample(page,sec,warm):
     # Use the document clock, without calling any game internals.
     if warm:page.wait_for_timeout(warm*1000)
-    vals=page.evaluate("""ms=>new Promise((resolve,reject)=>{
+    handle=page.wait_for_function("""ms=>new Promise((resolve,reject)=>{
         let t0,prev,dt=[],stop=false;
         const timer=setTimeout(()=>{stop=true;reject(new Error('RAF timeout'))},ms+12000);
         function step(){
@@ -56,14 +110,16 @@ def sample(page,sec,warm):
             if(t-t0<ms)requestAnimationFrame(step);
             else{clearTimeout(timer);resolve(dt)}
         } requestAnimationFrame(step);
-    })""",sec*1000)
+    })""",arg=sec*1000,timeout=sec*1000+13000)
+    vals=handle.json_value()
+    handle.dispose()
     if not vals or sum(vals)<sec*1000-1: raise ValueError('Missing measurement window')
     return vals
 
 def run(play,args,plan,out,iteration):
     folder=out/('run-%02d'%iteration)
     folder.mkdir()
-    browser=None
+    browser=p=row=None
     info=dict(iteration=iteration,actions=[],assertions=0,shots={},measurements={},issues=[],passed=False)
     issues=info['issues']
     def issue(kind,why):
@@ -97,6 +153,11 @@ def run(play,args,plan,out,iteration):
             op,v=next(iter(step.items()));start=time.perf_counter()
             row=dict(index=i,op=op,passed=False);info['actions'].append(row)
             if op=='key':p.keyboard.press(v)
+            elif op=='down':p.keyboard.down(v)
+            elif op=='up':p.keyboard.up(v)
+            elif op=='click_at':p.mouse.click(*v)
+            elif op=='tap_at':p.touchscreen.tap(*v)
+            elif op=='reload':p.reload(wait_until='load')
             elif op=='wait_ms':p.wait_for_timeout(v)
             elif op=='shot':
                 dst=folder/('shot-'+v+'.jpg')
@@ -109,7 +170,7 @@ def run(play,args,plan,out,iteration):
                 write(raw,vals)
                 info['measurements'][v]=dict(**stats(vals),file=raw.name,sha256=fingerprint(raw))
             else:
-                loc=p.locator('css='+(v[0] if op=='text' else v))
+                loc=p.locator('css='+(v[0] if op in ('text','exact','attribute') else v))
                 if op=='tap':
                     if not args.touch:raise ValueError('tap requires --touch')
                     loc.tap()
@@ -122,17 +183,31 @@ def run(play,args,plan,out,iteration):
                     elif op=='enabled':
                         wait.to_be_visible(timeout=args.timeout)
                         wait.to_be_enabled(timeout=args.timeout)
-                    elif op=='text':
-                        wait.to_be_visible(timeout=args.timeout)
-                        wait.to_contain_text(v[1],timeout=args.timeout)
+                    elif op in ('text','exact','attribute'):
+                        observe(loc,op,v,row,args.timeout)
+                    else:raise ValueError('Unknown assertion '+op)
                     info['assertions']+=1
             row.update(passed=True,elapsed_ms=round((time.perf_counter()-start)*1000,2))
         p.wait_for_timeout(180)
         info['passed']=not issues
     except Exception as e:
-        issue(type(e).__name__,str(e).replace(str(args.html.resolve()),'<game>'))
+        if row and not row['passed']:row['elapsed_ms']=round((time.perf_counter()-start)*1000,2)
+        detail=str(e).replace(str(args.html.resolve()),'<game>')
+        if not browser and 'Browser logs:' in detail:
+            errors=[line for line in detail.splitlines() if '[err]' in line]
+            detail='\n'.join([detail.splitlines()[0],*errors[-2:]])
+        issue(type(e).__name__,detail)
     finally:
-        if browser:browser.close()
+        if p and issues and not (row and row['op']=='sample' and not row['passed']):
+            try:
+                dst=folder/'failure.jpg'
+                p.screenshot(path=str(dst),quality=95,timeout=min(3000,args.timeout))
+                info['failure_shot']=dict(file=dst.name,sha256=fingerprint(dst))
+            except Exception as e:issue('failure_capture',type(e).__name__)
+        if browser:
+            try:browser.close()
+            except Exception as e:issue('browser_close',type(e).__name__)
+        if issues:info['passed']=False
         write(folder/'checks.json',info)
     return info
 
@@ -157,7 +232,8 @@ def main():
     if a.chromium and (not Path(a.chromium).is_absolute() or not Path(a.chromium).is_file()):p.error('Provide an absolute trusted Chromium binary path')
     if not (1<=a.rounds<=10 and 1<=a.seconds<=300 and 0<=a.warmup<=180 and 1000<=a.timeout<=120000):p.error('Invalid timing parameters')
     if not all(100<=v<=4096 for v in (a.width,a.height)) or not .5<=a.dpr<=3:p.error('Invalid viewport')
-    plan=validate_plan(json.loads(a.plan.read_text(encoding='utf-8-sig')) if a.plan else [{'wait_ms':600},{'shot':'home'}])
+    raw=json.loads(a.plan.read_text(encoding='utf-8-sig'),object_pairs_hook=unique) if a.plan else [{'wait_ms':600},{'shot':'home'}]
+    plan=validate_plan(raw,a.width,a.height,a.touch)
     try:from playwright.sync_api import sync_playwright
     except ImportError:sys.exit('Python Playwright is unavailable. No runtime measurement performed.')
     if a.out.is_symlink():p.error('Use a fresh directory')

@@ -49,3 +49,7 @@ python3 "$S/world.py" save --source src03 --build unbuilt --block go:ridge:town 
 ```
 
 Use `python3 "$S/world.py" --root "/path/to/game" next` from another directory. If Python is unavailable, record the same fields and perform the checks manually. Preserve existing machine-written receipts and reconcile pending results when tooling returns.
+
+## Bind a reviewed browser replay to a checkpoint
+
+When storing an automated browser replay with the project, use its HTML SHA-256 as the build ID. Add a top-level `"verified_suite":{"path":"game3d/evidence/test2/verify.json","sha256":"…"}` to the compact proof above. Copy the digest from verify.sha256. Include the actual case ID, observed player consequence and unresolved limitations in the proof. Keep that proof outside the immutable run directory. The tracker checks the PASS receipt, matching build and recorded file digests at save and resume. Preserve raw files with exact line endings. Missing or modified replay data reopens the check. A passing replay alone never signs off the whole world or a release.

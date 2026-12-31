@@ -1,6 +1,6 @@
 ---
 name: game3d-studio
-description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Connect the whole playable world before individual level polish. Use for game architecture, open worlds, multi-level campaigns, Unity, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, Blender, asset checks, animation, matched renders, offline HTML and performance tests. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果 and 离线游戏验收."
+description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Connect the whole playable world before individual level polish. Use for game architecture, open worlds, multi-level campaigns, Unity, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, Blender, asset checks, animation, matched renders, offline HTML, automated playtesting, visual regressions, Unity Test Framework, performance budgets and self-correction before review. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果、自动试玩、回归检测、修复复测 and 离线游戏验收."
 ---
 
 # Game3D Studio
@@ -30,15 +30,23 @@ Choose the earliest unmet dependency. Fix broken controls, crashes, navigation, 
 
 Use [engine and scale checks](references/production.md) when setting up or expanding the project. Separate content from code. Use shared prefabs or components, data-driven encounters, deterministic seeds, region streaming, distance-based simulation and asset budgets where they solve demonstrated needs. Exercise load, unload, revisit and fast traversal early. Keep persistent state independent of visible geometry. Size player-facing goals and tests to the actual project.
 
+## Verify every playable change before review
+
+Use [automated verification](references/automation.md) from the first runnable build. Adapt existing tests first. Keep a reusable suite with the project. Run it yourself, inspect what the player sees, diagnose failures, fix authorised source and replay the unchanged checks. A working menu or a successful build cannot establish gameplay. During read-only work preserve all failures and describe the smallest correction.
+
+- Drive real controls and compare observable state before and after. Cover the changed behaviour, a neighbouring route and recovery. Keep timing runs separate from captures. Use the actual engine, device and budget for acceptance.
+- For trusted offline HTML use `scripts/verify.py` for repeated player inputs, saved state, screen regions and frame interval regressions. For Unity use project probes and `scripts/unity_tests.py` when the test framework is installed. Use `scripts/frames.py` for recorded native timings. Keep unavailable checks open.
+- Preserve failing evidence, baseline, test conditions and limits. Reject a fix that merely weakens the test. Recheck prior working paths on the repaired build. At major milestones give an independent reviewer the candidate, player task and raw evidence without revealing the expected verdict. Resolve findings and replay before handing over.
+
 ## Run the lightweight AIDLC loop
 
 1. **Select.** Take one ready card with a stable ID, linked requirement, scoped files, dependencies, expected player outcome, reproducible check and rollback point. Prioritise the next missing connection or system over repeated work on the opening scene.
 2. **Implement.** Make a reversible change in the existing source. Preserve unrelated edits. Run related regressions and a real play path on the candidate. Continue through ready cards within the request and available budget. Avoid stopping at a plan, screenshot or first successful loop.
-3. **Accept.** Compare observations against the card. Attach source, build, conditions and evidence. Keep untested items open. If a check fails, reproduce and repair the cause. When attempts stop adding information, record the blocker and pursue independent work. At major milestones use an independent replay or fresh reviewer against the same candidate when available. Separate automated checks, AI feedback and human sign-off.
+3. **Accept.** Compare observations against the card. Attach source, build, conditions and evidence. Keep untested items open. When attempts stop adding information, record the blocker and pursue independent work. Separate automated checks, AI feedback and human sign-off.
 4. **Checkpoint.** Update durable project records with coverage, changed requirements, evidence, blockers, exact restore and test steps, and the next action. Verify that another session can locate the matching source, resume and reproduce the last pass. Use approved project storage and preserve a restorable snapshot. State any persistence gap explicitly.
 
 ## Measure and deliver
 
 Use the [twelve visual passes](references/production.md) for art, real-site references and asset pipelines. Use [evidence commands](references/verification.md) for hardware, Blender, glTF, character motion, offline browser runs and matched comparisons. Resolve scripts relative to this file. Keep baseline captures and use new output directories. Check scale, movement, contact, silhouette, lighting, legibility and input at actual play speed. Preserve the camera, projection, seed, time, weather, display transform and replay across comparisons. Use fast previews, inspect full-resolution results and verify effects in the running game.
 
-Deliver the requested playable build or scoped result. Report verified playable areas and routes against planned totals, new gameplay, unfinished or blocked requirements, tested devices and the single next action. Link the saved project checkpoint and reproducible evidence when available. Distinguish estimates, sampled worlds and actual tests. Never infer device FPS from a video, another GPU or a still. Match the user's language.
+Deliver the requested playable build or scoped result. Lead with what a player can now do, the strongest tested result, any remaining failures and their consequences. Report verified playable areas and routes against planned totals, new gameplay, unfinished or blocked requirements, tested devices and the single next action. Link the saved project checkpoint and reproducible evidence when available. Distinguish estimates, sampled worlds and actual tests. Never infer device FPS from a video, another GPU or a still. Match the user's language.

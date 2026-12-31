@@ -1,7 +1,7 @@
 interface:
   display_name: Game3D Studio
-  short_description: 跨会话续做大型 3D 游戏，先打通全世界玩法，再逐关打磨画面与性能
-  default_prompt: 请用 $game3d-studio 从上次验证的进度继续开发，先让整个世界连通可玩，再打磨单关，并保存测试证据和下一步。
+  short_description: 跨会话续做大型 3D 游戏，先打通世界，自动试玩、发现回归并复测修复
+  default_prompt: 请用 $game3d-studio 从上次进度继续开发，先打通整个世界，自动试玩并检查画面和性能，修复问题后用相同条件复测，保存证据和下一步。
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg
 policy:

@@ -124,9 +124,29 @@ def evidence(root, name):
     return hashlib.sha256(data).hexdigest(), data
 
 
-def verify_proof(root, args):
-    sha, data = evidence(root, args.proof)
+def checked_evidence(root, name):
+    sha, data = evidence(root, name)
     proof = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique)
+    if "verified_suite" in proof:
+        # A reviewed card may cite a complete verify.py run. Keep the raw run immutable.
+        link = proof["verified_suite"]
+        rel = Path(link["path"])
+        report_sha, payload = evidence(root, link["path"])
+        require(rel.name == "verify.json" and report_sha == link["sha256"], "Changed replay receipt")
+        replay = json.loads(payload.decode("utf-8-sig"), object_pairs_hook=unique)
+        require(replay["schema"] == "game3d/verify/v1" and replay["status"] == "PASS"
+                and replay["build"] == proof["build"] and replay["cases"] and replay["files"]
+                and not replay["errors"], "Expected passing replay of the same HTML build")
+        for path, expected in replay["files"].items():
+            require(not Path(path).is_absolute() and ".." not in Path(path).parts,
+                    "Invalid replay evidence path")
+            actual, _ = evidence(root, str(rel.parent / path))
+            require(actual == expected, f"Replay file changed: {path}")
+    return sha, proof
+
+
+def verify_proof(root, args):
+    sha, proof = checked_evidence(root, args.proof)
     require(proof["source"] == args.source and proof["build"] == args.build,
             "Evidence must match this source and build")
     require(proof.get("passed") is True and nonempty(proof.get("run")),
@@ -149,8 +169,8 @@ def report(root, plan, tasks, signatures, state):
         proof = receipt["proof"]
         if proof not in cache:
             try:
-                cache[proof] = evidence(root, proof)[0]
-            except (ValueError, OSError):
+                cache[proof] = checked_evidence(root, proof)[0]
+            except (ValueError, OSError, KeyError, TypeError, AttributeError):
                 cache[proof] = None
         if not cache[proof] or cache[proof] != receipt["sha256"]:
             stale[key] = "evidence missing or changed"
