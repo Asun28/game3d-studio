@@ -1,0 +1,2 @@
+# Preserve the exact bytes checked by the Blender denoising helper.
+scripts/denoise.py text eol=lf
