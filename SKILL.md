@@ -14,6 +14,10 @@ Default to building the full intended game incrementally in one persistent proje
 3. Verify the pinned engine/editor, required build modules, source, assets, licences, entry point and test environment. Run a baseline when possible. If the intended build is blocked, record the exact gap and continue independent work such as simulation tests or level data. Ask only for missing decisions or access. Keep a surrogate clearly separate from target acceptance.
 4. Keep projects private unless publication is requested. Use existing rights-cleared tools and assets first. Respect permission and cost limits for external services, downloads, installs, paid runs and releases. Never send private assets to a service implicitly. When extra paid usage is excluded, stay within included tools and local execution. Do not buy credits, enable metered overage, invoke paid APIs, launch billed CI or cloud rendering, install paid assets or switch to a paid fallback. Keep a check pending if the only available route incurs extra charges.
 
+## Select reusable technology only for demonstrated gaps
+
+When evaluating external engines, shaders, assets, procedural generation, networking or packaging, read [source selection and qualification](references/source-selection.md). Inspect exact source and licences, validate compatible pinned dependencies, run isolated minimal reproductions and compare against the project's own baseline. Do not install a catalogue wholesale or claim an upstream demo is a verified capability. Apply the shared asset contract and scene-owner/component protocol for complex environments where useful; use independent visual and runtime acceptance before expanding their use. Keep unavailable checks BLOCKED and preserve the existing playable world.
+
 ## Build in this order
 
 | Phase | Work and exit evidence |
