@@ -56,7 +56,7 @@ class TechnologyTests(unittest.TestCase):
             for key in ("toolchain", "source", "baselineRevision", "outcome", "risks", "migration",
                         "pilot", "rollback", "recheck"):
                 e[key] = "synthetic"
-            for key in ("route", "seed", "camera", "scene", "resolution", "buildSettings"):
+            for key in e["baseline"].keys() - {"device"}:
                 e["baseline"][key] = e["candidate"][key] = "fixture"
             e.update(sourceCommit="a"*40, reviewDate="2027-01-01", runtime="target",
                      artifactPath="sample.dat", artifactSHA256=hashlib.sha256(b"sample").hexdigest(),
@@ -138,6 +138,117 @@ class TechnologyTests(unittest.TestCase):
         doc["items"]["terrain"]["gates"]["permissions"]["result"] = "fail"
         self.write(self.card / "evidence.json", doc)
         self.assertIn("FAILED/permissions", self.cli("adopt", 3)["candidates"][0]["failed"])
+
+    def test_material_evidence_roundtrip(self):
+        self.profile["materialReview"] = True
+        self.configure()
+        doc = self.synthetic()
+        entry = doc["items"]["terrain"]
+        self.assertIsNone(self.cli()["receipt"])
+        token = self.cli("adopt")["receipt"]["sha256"]
+        self.assertEqual(self.save(token)["passed"], 1)
+        (self.root / "proof-reflectionMotion").unlink()
+        self.assertIn("FX", self.state()["stale"])
+        self.assertIsNone(self.cli("adopt", 3)["receipt"])
+        self.assertIn("materialBefore", entry["gates"])
+
+    def test_material_mismatches(self):
+        self.profile["materialReview"] = True
+        self.configure()
+        doc = self.synthetic()
+        entry = doc["items"]["terrain"]
+        for field in ["renderer", "displayTransform", "lighting", "exposure"]:
+            with self.subTest(field=field):
+                entry["candidate"][field] = "changed"
+                self.write(self.card / "evidence.json", doc)
+                self.assertIn("MATCHED_TARGET", self.cli("adopt", 2)["candidates"][0]["missing"])
+                entry["candidate"][field] = "fixture"
+        gates = entry["gates"]
+        gates["materialAfter"] = gates["materialBefore"]
+        self.write(self.card / "evidence.json", doc)
+        self.assertIn("IDENTICAL_MATERIAL_CAPTURES", self.cli("adopt", 3)["candidates"][0]["failed"])
+
+    def test_material_inventory_does_not_pass_visual(self):
+        import pbr_audit
+        doc = self.synthetic()
+        raw = json.dumps(pbr_audit.audit({"asset": {"version": "2.0"}})).encode()
+        (self.root / "proof-visual").write_bytes(raw)
+        doc["items"]["terrain"]["gates"]["visual"]["sha256"] = hashlib.sha256(raw).hexdigest()
+        self.write(self.card / "evidence.json", doc)
+        self.assertIn("terrain/INVENTORY_IS_NOT_VISUAL_PROOF", self.cli("adopt", 3)["decision"]["blockers"])
+
+    def test_sorted_inventory_stays_diagnostic(self):
+        import pbr_audit
+        self.profile['materialReview'] = True
+        self.configure()
+        doc = self.synthetic()
+        raw = json.dumps(pbr_audit.audit({"asset": {"version": "2.0"}}), sort_keys=True).encode()
+        (self.root / "proof-materialAfter").write_bytes(raw)
+        doc["items"]["terrain"]["gates"]["materialAfter"]["sha256"] = hashlib.sha256(raw).hexdigest()
+        self.write(self.card / "evidence.json", doc)
+        self.assertIn("terrain/INVENTORY_IS_NOT_VISUAL_PROOF", self.cli("adopt", 3)["decision"]["blockers"])
+
+    def test_reuse_of_stills_as_motion_or_fallback(self):
+        self.profile["materialReview"] = True
+        self.configure()
+        for role in ("reflectionMotion", "materialFallback"):
+            doc = self.synthetic()
+            gates = doc["items"]["terrain"]["gates"]
+            gates[role] = gates["materialAfter"]
+            self.write(self.card / "evidence.json", doc)
+            self.assertIn("STILL_REUSED/" + role, self.cli("adopt", 3)["candidates"][0]["failed"])
+
+    def test_required_engine_peer_with_different_direct_engine(self):
+        del self.manifest["dependencies"]["three"]
+        self.manifest["dependencies"]["@babylonjs/core"] = "8.0.0"
+        self.lock["packages"]["node_modules/@babylonjs/core"] = {"version":"8.0.0"}
+        self.configure()
+        self.synthetic()
+        self.assertIn("ENGINE_MIX", self.cli("adopt", 3)["decision"]["blockers"])
+
+    def test_material_policy_change_reopens(self):
+        self.synthetic()
+        self.profile["materialReview"] = True
+        self.configure()
+        self.assertIn("EVIDENCE_STALE", self.cli("adopt", 3)["candidates"][0]["failed"])
+        doc = self.synthetic()
+        del doc["items"]["terrain"]["gates"]["materialFallback"]
+        self.write(self.card / "evidence.json", doc)
+        self.assertIn("GATE/materialFallback", self.cli("adopt", 2)["candidates"][0]["missing"])
+
+    def test_changed_build_reopens_technology(self):
+        self.synthetic()
+        self.save(self.cli("adopt")["receipt"]["sha256"])
+        state = world.run(SimpleNamespace(root=self.root, command="save", source="s2", build="b2",
+                                          passed=[], proof=None, note="new", reopen=[], block=[]))
+        self.assertIn("FX", state["stale"])
+        self.assertEqual(state["passed"], 0)
+
+    def test_selected_optional_on_wrong_host(self):
+        self.profile["os"] = "linux"
+        self.manifest["optionalDependencies"] = {"procedural-terrains":
+                                                  self.manifest["dependencies"].pop("procedural-terrains")}
+        self.lock["packages"]["node_modules/procedural-terrains"].update(optional=True, os=["win32"])
+        self.configure()
+        self.synthetic()
+        self.assertIn("HOST_MISMATCH/procedural-terrains", self.cli("adopt", 3)["project"]["issues"])
+
+    def test_combined_license_policy(self):
+        self.profile["denyLicenses"] = ["GPL-3.0-only"]
+        for expression in ["MIT AND GPL-3.0-only", "(MIT OR GPL-3.0-only)"]:
+            self.lock["packages"]["node_modules/three"]["license"] = expression
+            self.configure()
+            self.synthetic()
+            self.assertIn("DENIED_LOCK_LICENSE/three", self.cli("adopt", 3)["project"]["issues"])
+
+    def test_future_evidence_or_missing_selection(self):
+        doc = self.synthetic()
+        proc = subprocess.run(["node", str(CLI), "adopt", "--root", str(self.root), "--card", "FX"],
+                              capture_output=True, timeout=15, check=False)
+        self.assertEqual(proc.returncode, 4)
+        doc["items"]["terrain"]["reviewDate"] = "9999-12-31"
+        self.write(self.card / "evidence.json", doc)
+        self.assertIn("terrain/FUTURE_REVIEW", self.cli("adopt", 3)["decision"]["blockers"])
 
     def test_keep_never_authorises_adoption(self):
         self.profile["selected"] = []

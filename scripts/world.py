@@ -326,7 +326,7 @@ def report(root, plan, tasks, signatures, state):
         except (ValueError, KeyError, TypeError, AttributeError):
             stale[key] = "evidence missing or changed"
             continue
-        if ((key in ("WORLD", "FINAL") or blind)
+        if ((key in ("WORLD", "FINAL") or blind or plan["cards"].get(key, {}).get("technology"))
                 and (receipt["source"], receipt["build"]) != (state["source"], state["build"])):
             stale[key] = "replay on current candidate"
         else:

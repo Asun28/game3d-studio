@@ -58,13 +58,20 @@ function licMatches(label,spdx){
  const a=label.toLowerCase(),b=spdx.toLowerCase()
  return a===b||a.startsWith(b+' ')||a.startsWith(b+';')
 }
+// Conservative screening only. A restricted alternative needs explicit rights review.
+function restricted(label, policy){
+ const value=label.toLowerCase().trim()
+ const tokens=new Set(value.split(/[()\s]+/))
+ return policy.some(id=>value===id.toLowerCase().trim()||tokens.has(id.toLowerCase().trim()))
+}
 function validDate(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s}
 const standard=['license','assetRights','notices','dependencyGraph','hooks','permissions','advisories','security','platform','functional','performance','visual','saves','negativeControl','recovery','rollback','adapter','release','noExtraCost']
 const defaults={format:'npm',platform:'web',target:'unspecified',offline:true,commercial:true,selected:[],custom:[],denyLicenses:[],os:'',cpu:'',reviewFrom:''}
 function profile(raw={}){
  ok(dict(raw),'PROFILE_INVALID')
  const p={...defaults,...raw}
- ok(keys(raw).every(k=>has(defaults,k)),'PROFILE_UNKNOWN_FIELD')
+ ok(!has(raw,'materialReview')||typeof raw.materialReview==='boolean','MATERIAL_POLICY_INVALID')
+ ok(keys(raw).every(k=>has(defaults,k)||k==='materialReview'),'PROFILE_UNKNOWN_FIELD')
  ok(['npm','upm','neutral'].includes(p.format)&&['web','native','other'].includes(p.platform)&&text(p.target)&&typeof p.offline==='boolean'&&typeof p.commercial==='boolean','PROFILE_INVALID')
  ok(Array.isArray(p.custom)&&p.custom.length<=60&&Array.isArray(p.selected)&&p.selected.every(token)&&p.selected.length<=85,'SELECTION_INVALID')
  ok(p.reviewFrom===''||validDate(p.reviewFrom),'REVIEW_FROM_INVALID')
@@ -85,7 +92,8 @@ function project(m,l,p){
  const fail=(code,key)=>issues.push(code+(key?'/'+key:''))
  const warn=(code,key)=>warnings.push(code+(key?'/'+key:''))
  let count=0,hookCount=0,integrityGaps=0,peerCount=0
- const denied=l=>p.denyLicenses.some(x=>x.toLowerCase()===l?.toLowerCase())
+ const essential=new Set(catalog.items.concat(p.custom).filter(d=>p.selected.includes(d.id))
+  .flatMap(d=>[d.package,...keys(d.peers).filter(k=>!d.optionalPeers.includes(k))]))
  const npm=p.format==='npm'
  if(!dict(m))fail('MANIFEST_MISSING')
  else if(npm&&!['name','version','dependencies','devDependencies','optionalDependencies','peerDependencies','private'].some(k=>has(m,k)))fail('MANIFEST_UNRECOGNISED')
@@ -127,14 +135,15 @@ function project(m,l,p){
    if(!dict(row)){fail('BAD_LOCK_ENTRY',k);continue}
    if(row.link||row.name&&row.name!==k||row.resolved&&(!/^https:\/\//.test(row.resolved)||/@/.test(row.resolved.split('/')[2])))fail('SOURCE_REVIEW',k)
    if(p.format==='upm'&&!['registry','builtin'].includes(row.source))fail('SOURCE_REVIEW',k)
-   if(typeof row.license==='string'&&denied(row.license))fail('DENIED_LOCK_LICENSE',k)
+   if(typeof row.license==='string'&&restricted(row.license,p.denyLicenses))fail('DENIED_LOCK_LICENSE',k)
+   if(p.denyLicenses.length && has(row,'license') && !text(row.license))fail('LICENSE_REVIEW',k)
    for(const field of ['os','cpu']){
     if(!has(row,field))continue
     const rules=row[field],target=p[field]
     if(!Array.isArray(rules)||!rules.every(text)){fail('PLATFORM_RULE_INVALID',k);continue}
     if(!target){warn('HOST_UNSPECIFIED');continue}
     if(rules.includes('!'+target)||rules.some(t=>!t.startsWith('!'))&&!rules.includes(target)&&!rules.includes('any')){
-     if(row.optional)warn('OPTIONAL_HOST_FILTER')
+     if(row.optional&&!essential.has(k))warn('OPTIONAL_HOST_FILTER')
      else fail('HOST_MISMATCH',k)
     }
    }
@@ -208,6 +217,14 @@ function checkEvidence(e,spec){
  else if(spec.reviewFrom&&e.reviewDate<spec.reviewFrom)failed.push('REVIEW_EXPIRED')
  const a=e.baseline,b=e.candidate
  const fields=['route','seed','camera','scene','device','resolution','buildSettings']
+ if(spec.required.includes('materialBefore')){
+  fields.push('lighting','exposure','displayTransform','renderer')
+  const before=e.gates.materialBefore,after=e.gates.materialAfter
+  if(hash(before?.sha256)&&before.sha256===after?.sha256)failed.push('IDENTICAL_MATERIAL_CAPTURES')
+  const stills=[before?.sha256,after?.sha256].filter(hash)
+  for(const key of ['reflectionMotion','materialFallback'])
+   if(stills.includes(e.gates[key]?.sha256))failed.push('STILL_REUSED/'+key)
+ }
  if(!dict(a)||!dict(b)||fields.some(k=>!text(a[k])||a[k]!==b[k])||a.device!==spec.target||e.runtime!=='target')missing.push('MATCHED_TARGET')
  const m=e.measurement
  if(!dict(m)||!text(m.metric)||!text(m.unit)||!['max','min'].includes(m.bound)||![m.baseline,m.predicted,m.actual,m.budget].every(Number.isFinite))missing.push('MEASUREMENT')
@@ -223,7 +240,9 @@ async function inspect(input){
  const binding=await digest(context)
  if(evidence!=null)ok(dict(evidence)&&evidence.schema==='gti.evidence/1'&&dict(evidence.items)&&keys(evidence.items).length<=85&&keys(evidence.items).every(id=>all.some(d=>d.id===id)),'EVIDENCE_FORMAT')
  const spec={},results=[]
- const engines=all.filter(d=>d.scope==='engine'&&has(x.deps,d.package))
+ const requiredEngines=new Set(all.filter(d=>selected.includes(d.id)&&d.scope==='runtime')
+  .flatMap(d=>keys(d.peers).filter(k=>!d.optionalPeers.includes(k))))
+ const engines=all.filter(d=>d.scope==='engine'&&(has(x.deps,d.package)||requiredEngines.has(d.package)))
  const groups=new Map()
  for(const d of all){
   const fail=[],missing=[],info=[],requirements=[],pin=x.pins[d.package]
@@ -233,6 +252,7 @@ async function inspect(input){
   if(p.offline&&d.offline==='requires-network')fail.push('NETWORK_REQUIRED')
   if(d.scope==='engine'&&engines.some(c=>c.id!==d.id))fail.push('ENGINE_MIX')
   const required=[...standard]
+  if(p.materialReview)required.push('materialBefore','materialAfter','reflectionMotion','materialFallback')
   if(p.offline)required.push('offlineColdStart','offlineReload')
   if(d.id==='singlefile')required.push('fileProtocol','zeroExternalRequests')
   if(d.id==='gnm')required.push('weights','localOnly')
@@ -255,7 +275,7 @@ async function inspect(input){
    const lic=x.licences[d.package]
    if(lic==='UNLICENSED'||lic==='NONE'||!licMatches(d.license,lic))fail.push('LICENSE_MISMATCH')
   }
-  if(['unlicensed','none','denied'].includes(d.license.toLowerCase())||p.denyLicenses.some(l=>licMatches(d.license,l)))fail.push('LICENSE_DENIED')
+  if(['unlicensed','none','denied'].includes(d.license.toLowerCase())||restricted(d.license,p.denyLicenses)||p.denyLicenses.some(l=>licMatches(d.license,l)))fail.push('LICENSE_DENIED')
   if(d.license==='unknown')missing.push('LICENSE_UNKNOWN')
   if(d.package&&x.deps[d.package]&&d.version&&!sv.satisfies(d.version,x.deps[d.package])&&d.scope!=='engine')fail.push('CANDIDATE_RANGE')
   for(const [name,r] of Object.entries(d.peers)){
@@ -296,7 +316,7 @@ async function inspect(input){
  if(chosen.filter(r=>all.find(d=>d.id===r.id).scope==='engine').length>1)blockers.push('ENGINE_MIX')
  for(const r of chosen)if(r.failed.length)blockers.push('BLOCKED/'+r.id)
  const status=blockers.length?'blocked':!chosen.length?'keep':chosen.every(r=>r.status==='eligible')?'eligible':'pilot'
- const report={schema:'gti.report/1',version:'1.0',catalogDate:catalog.reviewDate,manifestHash,lockHash,catalogHash,binding,profile:{format:p.format,platform:p.platform,target:p.target,offline:p.offline,commercial:p.commercial,os:p.os,cpu:p.cpu,denyLicenses:p.denyLicenses,reviewFrom:p.reviewFrom,selected},baseline:{status:'keep',verified:false},project:{...x.metrics,issues:x.issues,warnings:x.warnings,three:{declared:range(x.deps.three)?x.deps.three:null,locked:version(x.pins.three)?x.pins.three:null}},decision:{status,admission:status==='eligible'?'eligible':'blocked',blockers:unique(blockers),combinations,autoApply:false},items:results}
+ const report={schema:'gti.report/1',version:'1.0',catalogDate:catalog.reviewDate,manifestHash,lockHash,catalogHash,binding,profile:{format:p.format,platform:p.platform,target:p.target,offline:p.offline,commercial:p.commercial,os:p.os,cpu:p.cpu,denyLicenses:p.denyLicenses,reviewFrom:p.reviewFrom,...(p.materialReview?{materialReview:true}:{}),selected},baseline:{status:'keep',verified:false},project:{...x.metrics,issues:x.issues,warnings:x.warnings,three:{declared:range(x.deps.three)?x.deps.three:null,locked:version(x.pins.three)?x.pins.three:null}},decision:{status,admission:status==='eligible'?'eligible':'blocked',blockers:unique(blockers),combinations,autoApply:false},items:results}
  return {report,spec,all}
 }
 function template(result){
@@ -304,6 +324,7 @@ function template(result){
  for(const id of result.report.profile.selected){
   const s=result.spec[id]
   const cohort={route:'',seed:'',camera:'',scene:'',device:s.target,resolution:'',buildSettings:''}
+  if(s.required.includes('materialBefore'))Object.assign(cohort,{lighting:'',exposure:'',displayTransform:'',renderer:''})
   items[id]={binding:s.binding,sourceCommit:s.commit||'',artifactSHA256:'',source:'',reviewDate:'',toolchain:'',baselineRevision:'',runtime:'',baseline:{...cohort},candidate:{...cohort},measurement:{metric:'',unit:'',bound:'max',baseline:null,predicted:null,actual:null,budget:null},outcome:'',risks:'',migration:'',pilot:'',rollback:'',recheck:'',gates:Object.fromEntries(s.required.map(k=>[k,{result:'pending',ref:'',sha256:''}]))}
  }
  return {schema:'gti.evidence/1',items}

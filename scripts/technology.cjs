@@ -48,25 +48,36 @@ function reader(root) {
     need(entry.size<=12*1024**2,'INPUT_LIMIT')
     return g.parse(fs.readFileSync(entry.current,'utf8'))
   }
-  function verify(name, expected) {
+  function verify(name, expected, gate) {
     if (!known.has(name)) {
       const {current,size} = local(name)
       bytes += size
       need(bytes<=512*1024**2 && known.size<1024,'PROOF_LIMIT')
       const fd=fs.openSync(current,'r')
       const hash=createHash('sha256'), chunk=Buffer.alloc(65536)
+      let start=''
       try {
         let read=0, n
         while ((n=fs.readSync(fd,chunk,0,chunk.length,null))>0) {
+          if(!read) start=chunk.toString('utf8',0,Math.min(n,4096))
           read+=n
           need(read<=size,'PROOF_CHANGED')
           hash.update(chunk.subarray(0,n))
         }
         need(read===size,'PROOF_CHANGED')
       } finally { fs.closeSync(fd) }
-      known.set(name,hash.digest('hex'))
+      known.set(name,{sha:hash.digest('hex'),current,size,json:/^\s*\{/.test(start)})
     }
-    need(known.get(name)===expected,'PROOF_HASH_MISMATCH')
+    const entry=known.get(name)
+    need(entry.sha===expected,'PROOF_HASH_MISMATCH')
+    if (entry.json && ['visual','materialBefore','materialAfter','reflectionMotion','materialFallback'].includes(gate)) {
+      // A diagnostic report stays diagnostic regardless of key order or formatting.
+      need(entry.size<=12*1024**2,'VISUAL_JSON_LIMIT')
+      const data=fs.readFileSync(entry.current)
+      need(createHash('sha256').update(data).digest('hex')===expected,'PROOF_CHANGED')
+      const report=g.parse(data.toString('utf8'))
+      need(!['INVENTORY','REVIEW','INVALID'].includes(report.status),'INVENTORY_IS_NOT_VISUAL_PROOF')
+    }
   }
   return {json,verify}
 }
@@ -86,6 +97,7 @@ async function main(args) {
   }
   const profile=g.profile(raw)
   need(profile.selected.length===raw.selected?.length,'SELECTION_INVALID')
+  if (opt.phase==='adopt' && profile.selected.length) need(opt.select,'SELECTION_REQUIRED')
   const [mf,lf]=files[profile.format]
   const manifest=json(mf,true), lock=json(lf,true)
   const evidence=opt.phase==='template' ? null :
@@ -106,11 +118,14 @@ async function main(args) {
       x.length<=256 && x.trim().toLowerCase()!=='unbuilt')) issues.push('BUILD_IDENTITY_REQUIRED')
     for (const row of selected) {
       const e=evidence.items[row.id]
+      // Reject dates that cannot be today in any time zone. Keep the pure inspector clock-free.
+      const latest=new Date(Date.now()+14*3600000).toISOString().slice(0,10)
+      if (e.reviewDate>latest) issues.push(row.id+'/FUTURE_REVIEW')
       try {
         verify(e.artifactPath,e.artifactSHA256)
         for (const gate of result.spec[row.id].required) {
           const ref=e.gates[gate]
-          verify(ref.ref,ref.sha256)
+          verify(ref.ref,ref.sha256,gate)
         }
       } catch(err) {
         issues.push(row.id+'/'+safe(err))
@@ -123,7 +138,7 @@ async function main(args) {
     d.admission='blocked'
   }
   const eligible=selected.length>0 && d.status==='eligible' && d.admission==='eligible'
-  const receipt=eligible ? {
+  const receipt=eligible && opt.phase==='adopt' ? {
     source:evidence.source, build:evidence.build,
     sha256:await g.digest(['game3d/technology/v1',r.binding,evidence])
   } : null

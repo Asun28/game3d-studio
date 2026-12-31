@@ -32,6 +32,8 @@ Start with supplied data and the existing renderer. Check actual installed versi
 
 ## Twelve additive passes
 
+For any suspected plastic finish, flat lighting or implausible reflection, use the [material and reflection guide](pbr-materials.md) before post-processing. Record the surface, physical cause, map or lighting change, matched views and performance cost. Keep this within the existing passes.
+
 Start at 00 with everything optional disabled. Save each next frame with one added group, keeping the same lens, transform, crop, scene time, seed and inputs. Declare dependent passes. A manual difference and an actual toggle are distinct. Use N/A where an effect is irrelevant. For each stage record its change, screenshot, incremental cost when measurable, visual fault, decision and next check.
 
 1. Procedural variation. Use metre-scale broad undulations, local weathering and microdetail. Check distant shimmer.
