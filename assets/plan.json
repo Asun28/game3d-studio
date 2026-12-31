@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "game": "Harbour Courier",
+  "engine": "Existing 3D engine and pinned version",
+  "target": "Desktop, keyboard and gamepad, 1080p",
+  "start": "pier",
+  "areas": {
+    "pier": "Accept a cargo job, see its destination, recover from an interrupted pickup.",
+    "ridge": "Operate the lift and retry safely if the cargo falls.",
+    "town": "Deliver the cargo, claim payment and choose a return job."
+  },
+  "routes": [["pier", "ridge"], ["ridge", "town"], ["town", "pier"]],
+  "cards": {
+    "BOOT": {"phase": "foundation", "check": "Build on target, spawn, control, perform a rough job, fail, retry and finish."},
+    "SAVE": {"phase": "gameplay", "check": "Reload at each boundary and keep one copy of the cargo with the correct owner."},
+    "TRADE": {"phase": "gameplay", "check": "Deliver to town and verify pier prices change after travel and restart.", "needs": ["SAVE"]},
+    "JOBS": {"phase": "content", "check": "Finish the planned contracts in both orders. Verify unique rewards and a repeatable postgame."},
+    "STYLE": {"phase": "art", "check": "Verify one shared material and signage pass across every planned area in motion."},
+    "FRAME": {"phase": "performance", "check": "Profile the longest trip and busiest hub on target. Meet the agreed frame, loading and memory budgets."},
+    "PLAY": {"phase": "polish", "check": "Independently replay from a clean start and an old save. Verify guidance, failure recovery, accessibility and ending."}
+  }
+}

@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""Plan connected gameplay and checkpoint local evidence. Python 3.10+, standard library."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+PHASES = ("foundation", "world", "gameplay", "content", "art", "performance", "polish")
+ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
+SWEEP = "Traverse every planned area and link in the build. Check actions, recovery and state."
+FINAL = "Replay the complete game, regressions and release checks on the same candidate."
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def unique(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, f"Duplicate key {key}")
+        result[key] = value
+    return result
+
+
+def read(path):
+    data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
+    require(isinstance(data, dict) and data.get("schema") == 1, f"Expected schema 1 in {path}")
+    return data
+
+
+def nonempty(text):
+    return isinstance(text, str) and bool(text.strip())
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def reach(start, routes):
+    found = {start}
+    outgoing = {}
+    for a, b in routes:
+        outgoing.setdefault(a, []).append(b)
+    todo = [start]
+    while todo:
+        for dest in outgoing.get(todo.pop(), []):
+            if dest not in found:
+                found.add(dest)
+                todo.append(dest)
+    return found
+
+
+def compile_plan(plan):
+    identity = [plan[k] for k in ("game", "engine", "target", "start")]
+    areas, routes, cards = (plan[k] for k in ("areas", "routes", "cards"))
+    require(all(map(nonempty, identity)) and isinstance(areas, dict) and plan["start"] in areas,
+            "Define game, engine, target and a start in areas")
+    require(isinstance(routes, list) and isinstance(cards, dict), "Expected routes list and cards object")
+    tasks = {}
+    for area, goal in areas.items():
+        require(ID.fullmatch(area) and nonempty(goal), f"Invalid area {area}")
+        tasks["area:" + area] = ("world", goal, [])
+    for pair in routes:
+        require(isinstance(pair, list) and len(pair) == 2 and all(x in areas for x in pair),
+                f"Unknown or malformed route {pair}")
+        a, b = pair
+        key = f"go:{a}:{b}"
+        require(key not in tasks and a != b, f"Duplicate or self route {pair}")
+        tasks[key] = ("world", f"Travel {a} to {b} with player controls. Check arrival and state.", ["area:" + a])
+    missing = areas.keys() - reach(plan["start"], routes)
+    require(not missing, f"Declare a route from the start to {sorted(missing)}")
+    geography = digest([areas, sorted(routes)])
+    for key, card in cards.items():
+        require(ID.fullmatch(key) and key not in ("WORLD", "FINAL") and isinstance(card, dict),
+                f"Invalid card {key}")
+        phase, check, needs = card["phase"], card["check"], card.get("needs", [])
+        require(phase in PHASES and nonempty(check) and isinstance(needs, list)
+                and all(map(nonempty, needs)), f"Invalid phase, check or needs for {key}")
+        tasks[key] = (phase, check, needs)
+    for phase in PHASES:
+        require(any(p == phase for p, _, _ in tasks.values()), f"Add an acceptance card for {phase}")
+    tasks["WORLD"] = ("world", SWEEP, [])
+    tasks["FINAL"] = ("polish", FINAL, [])
+    signatures = {}
+    visiting = set()
+
+    def signature(key):
+        if key in signatures:
+            return signatures[key]
+        require(key not in visiting, f"Dependency cycle at {key}")
+        visiting.add(key)
+        phase, _, needs = tasks[key]
+        for dep in needs:
+            require(dep in tasks and dep != "FINAL" and not (dep == "WORLD" and phase == "world")
+                    and PHASES.index(tasks[dep][0]) <= PHASES.index(phase), f"Invalid dependency {key} -> {dep}")
+        scope = tasks[key]
+        if key == "FINAL":
+            scope = plan
+        elif key == "WORLD" or phase in PHASES[2:]:
+            scope = [geography, scope]
+        signatures[key] = digest([identity, scope, [signature(dep) for dep in needs]])
+        visiting.remove(key)
+        return signatures[key]
+
+    for key in tasks:
+        signature(key)
+    return tasks, signatures
+
+
+def evidence(root, name):
+    path = (root / name).resolve()
+    require(path.is_relative_to(root) and not Path(name).is_absolute() and path.is_file()
+            and path.stat().st_size > 0 and path not in (root / "game3d" / "checkpoint.json",
+                                                        root / "game3d" / "plan.json"),
+            f"Need a nonempty project-relative evidence file for {name}")
+
+    data = path.read_bytes()
+    return hashlib.sha256(data).hexdigest(), data
+
+
+def verify_proof(root, args):
+    sha, data = evidence(root, args.proof)
+    proof = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique)
+    require(proof["source"] == args.source and proof["build"] == args.build,
+            "Evidence must match this source and build")
+    require(proof.get("passed") is True and nonempty(proof.get("run")),
+            "Evidence needs a passing result and reproducible run details")
+    for key in args.passed:
+        row = proof["checks"][key]
+        require(row.get("passed") is True and nonempty(row.get("observed")),
+                f"Need a passing observation for {key}")
+    return sha
+
+
+def report(root, plan, tasks, signatures, state):
+    passed, stale, cache = set(), {}, {}
+    blocks = state["blocked"]
+    require(not (blocks.keys() & state["passed"].keys()), "Blocked and passed IDs overlap")
+    for key, receipt in state["passed"].items():
+        if key not in tasks or receipt["spec"] != signatures[key]:
+            stale[key] = "scope changed"
+            continue
+        proof = receipt["proof"]
+        if proof not in cache:
+            try:
+                cache[proof] = evidence(root, proof)[0]
+            except (ValueError, OSError):
+                cache[proof] = None
+        if not cache[proof] or cache[proof] != receipt["sha256"]:
+            stale[key] = "evidence missing or changed"
+        elif key in ("WORLD", "FINAL") and (receipt["source"], receipt["build"]) != (state["source"], state["build"]):
+            stale[key] = "replay on current candidate"
+        else:
+            passed.add(key)
+    while True:
+        valid_links = [(a, b) for a, b in plan["routes"] if f"go:{a}:{b}" in passed]
+        visited = reach(plan["start"], valid_links)
+        invalid = {k for k in passed if not set(tasks[k][2]) <= passed}
+        invalid.update(k for k in passed if k.startswith(("area:", "go:")) and k.split(":")[1] not in visited)
+        if not invalid:
+            break
+        passed -= invalid
+        stale.update(dict.fromkeys(invalid, "dependency incomplete"))
+    if any(k not in passed for k, task in tasks.items() if task[0] in ("foundation", "world") and k != "WORLD"):
+        passed.discard("WORLD")
+    if len(passed - {"FINAL"}) != len(tasks) - 1:
+        passed.discard("FINAL")
+    links, reached = valid_links, visited
+    playable = {area for area in reached if "area:" + area in passed}
+    phase, choices = "complete", []
+    for p in PHASES:
+        pending = [k for k, task in tasks.items() if task[0] == p and k not in passed]
+        if pending:
+            phase = p
+            for key in pending:
+                if key in ("WORLD", "FINAL") and len(pending) > 1:
+                    continue
+                if key.startswith("area:") and key.split(":")[1] not in reached:
+                    continue
+                if key.startswith("go:") and key.split(":")[1] not in playable:
+                    continue
+                if key not in blocks and set(tasks[key][2]) <= passed:
+                    choices.append(key)
+            break
+    pick = choices[0] if choices else None
+    carried = sum((state["passed"][k]["source"], state["passed"][k]["build"]) !=
+                  (state["source"], state["build"]) for k in passed)
+    return dict(game=plan["game"], source=state["source"], build=state["build"], note=state["note"],
+                phase=phase, next=pick, check=tasks[pick][1] if pick else None,
+                playable=[len(playable), len(plan["areas"])], routes=[len(links), len(plan["routes"])],
+                remaining=sorted(plan["areas"].keys() - playable), passed=len(passed), total=len(tasks),
+                carried_checks=carried, world_replayed="WORLD" in passed, blocked=blocks, stale=stale)
+
+
+def write(path, state):
+    payload = json.dumps(state, ensure_ascii=False, indent=2) + "\n"
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf-8") as out:
+        temp = Path(out.name)
+        out.write(payload)
+    try:
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def run(args):
+    root = args.root.resolve()
+    directory = root / "game3d"
+    path = directory / "checkpoint.json"
+    require(not directory.is_symlink() and not path.is_symlink(), "Use a real game3d directory and checkpoint")
+    plan = read(directory / "plan.json")
+    tasks, signatures = compile_plan(plan)
+    state = read(path) if path.exists() else dict(schema=1, game=plan["game"], source=None,
+                                                 build=None, passed={}, blocked={}, note="")
+    require(state["game"] == plan["game"], "Different game. Reconcile the project first.")
+    if args.command == "save":
+        require(all(map(nonempty, (args.source, args.build, args.note))), "Supply --source, --build and --note")
+        require(bool(args.passed) == bool(args.proof), "Pair --passed with --proof")
+        require(not args.passed or args.build != "unbuilt", "Cannot pass an unbuilt candidate")
+        touched = args.passed + args.reopen + [k for k, _ in args.block]
+        require(len(touched) == len(set(touched)), "Conflicting updates")
+        require(set(touched) <= tasks.keys(), f"Unknown IDs {sorted(set(touched) - tasks.keys())}")
+        previous = report(root, plan, tasks, signatures, state)
+        state.update(source=args.source, build=args.build, note=args.note)
+        for key in touched:
+            state["blocked"].pop(key, None)
+            state["passed"].pop(key, None)
+        changed = {k for k, _ in args.block} | set(args.reopen)
+        changed.update(k for k in args.passed if k in previous["stale"] and
+                       previous["stale"][k] != "replay on current candidate")
+        if changed:
+            changed.add("FINAL")
+            if any(tasks[key][0] in ("foundation", "world") for key in changed):
+                changed.add("WORLD")
+            while True:
+                deps = {k for k, task in tasks.items() if changed.intersection(task[2])}
+                if deps <= changed:
+                    break
+                changed |= deps
+            for key in changed:
+                state["passed"].pop(key, None)
+        for key, reason in args.block:
+            require(nonempty(reason), "Supply a blocker and recovery step")
+            state["blocked"][key] = reason
+        if args.passed:
+            sha = verify_proof(root, args)
+            for key in args.passed:
+                state["passed"][key] = dict(spec=signatures[key], source=args.source, build=args.build,
+                                            proof=args.proof, sha256=sha)
+    result = report(root, plan, tasks, signatures, state)
+    if args.command == "save":
+        unmet = set(args.passed).intersection(result["stale"])
+        require(not unmet, f"Check reachability and dependencies before accepting {sorted(unmet)}")
+        if result["phase"] != "complete":
+            limit = PHASES.index(result["phase"])
+            premature = [k for k in args.passed if PHASES.index(tasks[k][0]) > limit
+                         or k == "FINAL" or (k == "WORLD" and limit <= 1)]
+            require(not premature, f"Finish {result['phase']} checks before accepting {premature}")
+        write(path, state)
+    elif args.source and args.source != state["source"]:
+        raise ValueError("Source differs from checkpoint. Reconcile edits and replay before resuming.")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path.cwd())
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("next").add_argument("--source")
+    save = sub.add_parser("save")
+    for name in ("source", "build", "note"):
+        save.add_argument("--" + name, required=True)
+    save.add_argument("--passed", nargs="+", default=[])
+    save.add_argument("--proof")
+    save.add_argument("--block", nargs=2, metavar=("ID", "REASON"), action="append", default=[])
+    save.add_argument("--reopen", nargs="+", default=[])
+    try:
+        print(json.dumps(run(parser.parse_args()), ensure_ascii=False, indent=2))
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OSError) as exc:
+        sys.exit(f"Check the game plan and checkpoint: {exc}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,44 @@
+---
+name: game3d-studio
+description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Connect the whole playable world before individual level polish. Use for game architecture, open worlds, multi-level campaigns, Unity, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, Blender, asset checks, animation, matched renders, offline HTML and performance tests. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果 and 离线游戏验收."
+---
+
+# Game3D Studio
+
+Default to building the full intended game incrementally in one persistent project. A rough, connected world comes before detailed level art. Preserve the user's mechanics, engine, platform, art direction, privacy, saves and working features. Honour explicit scope limits. For a single asset, screenshot, performance investigation, level fix or requested benchmark, do just that work and retain the wider backlog. For advice only, leave files untouched.
+
+## Start or resume
+
+1. Locate the authoritative source, project rules, playable build and saved handoff. For production work read [continuity](references/continuity.md) and use the existing project tracker or [plan template](assets/plan.json) with `scripts/world.py`. Compare the saved revision with actual changes. Never start an unrelated prototype because chat context is missing.
+2. Recover the full brief, including unfinished promises. Identify the core loop, playable regions, transitions, major systems, player choices, endings or ongoing progression, target devices, input and budgets. Distinguish requested targets, proposed assumptions and observed results. Keep scope changes traceable. Avoid arbitrary counts or review scores as gates.
+3. Verify the pinned engine/editor, required build modules, source, assets, licences, entry point and test environment. Run a baseline when possible. If the intended build is blocked, record the exact gap and continue independent work such as simulation tests or level data. Ask only for missing decisions or access. Keep a surrogate clearly separate from target acceptance.
+4. Keep projects private unless publication is requested. Use existing rights-cleared tools and assets first. Respect permission and cost limits for external services, downloads, installs, paid runs and releases. Never send private assets to a service implicitly.
+
+## Build in this order
+
+| Phase | Work and exit evidence |
+| --- | --- |
+| 1. Foundation | Establish a reproducible build and one rough loop with control, goal, failure, recovery and success. Set stable entity IDs, scene boundaries, save versioning, shared data and test hooks. Verify the requested runtime. |
+| 2. World | Block out **every** intended area using simple geometry. Connect real travel, collision, navigation, spawns, entry and exit rules. Give each place a purposeful action, outcome and recovery. Traverse from the actual start, including unlocks and return paths where designed. Replay all routes and check state across boundaries. |
+| 3. Gameplay | Connect the major systems across areas. Test cause and effect, conflicting choices, failure, restart and persistence. Exercise both fresh and older saves where applicable. |
+| 4. Content | Populate the whole game with distinct missions, encounters, progression, rewards and consequences. Verify full paths from onboarding through endings or the repeatable long-term loop. Measure meaningful playtime separately from travel and idle time. |
+| 5. Art | Apply a coherent style through reusable assets, rigging, lighting, sound, UI and animation. Compare representative locations and propagate proven improvements across the world. |
+| 6. Performance | Profile typical and worst-case traversal, busy simulation, loading, memory, frame pacing and input on target hardware. Fix measured bottlenecks and rerun the same workload. |
+| 7. Polish | Refine individual levels and game feel. Independently replay the release candidate, including accessibility, regressions, save migration, packaging and offline use where required. Retain a rollback build. |
+
+Choose the earliest unmet dependency. Fix broken controls, crashes, navigation, unreadable feedback, data loss or performance that prevents play immediately. Keep early assets cheap and legible. Defer cosmetic passes and detailed single-level iteration until the world, systems and content are playable, unless explicitly scoped otherwise. A map outline, flyover, menu of locked levels or repeated empty terrain earns no playable coverage. Reopen affected checks on regression.
+
+Use [engine and scale checks](references/production.md) when setting up or expanding the project. Separate content from code. Use shared prefabs or components, data-driven encounters, deterministic seeds, region streaming, distance-based simulation and asset budgets where they solve demonstrated needs. Exercise load, unload, revisit and fast traversal early. Keep persistent state independent of visible geometry. Size player-facing goals and tests to the actual project.
+
+## Run the lightweight AIDLC loop
+
+1. **Select.** Take one ready card with a stable ID, linked requirement, scoped files, dependencies, expected player outcome, reproducible check and rollback point. Prioritise the next missing connection or system over repeated work on the opening scene.
+2. **Implement.** Make a reversible change in the existing source. Preserve unrelated edits. Run related regressions and a real play path on the candidate. Continue through ready cards within the request and available budget. Avoid stopping at a plan, screenshot or first successful loop.
+3. **Accept.** Compare observations against the card. Attach source, build, conditions and evidence. Keep untested items open. If a check fails, reproduce and repair the cause. When attempts stop adding information, record the blocker and pursue independent work. At major milestones use an independent replay or fresh reviewer against the same candidate when available. Separate automated checks, AI feedback and human sign-off.
+4. **Checkpoint.** Update durable project records with coverage, changed requirements, evidence, blockers, exact restore and test steps, and the next action. Verify that another session can locate the matching source, resume and reproduce the last pass. Use approved project storage and preserve a restorable snapshot. State any persistence gap explicitly.
+
+## Measure and deliver
+
+Use the [twelve visual passes](references/production.md) for art, real-site references and asset pipelines. Use [evidence commands](references/verification.md) for hardware, Blender, glTF, character motion, offline browser runs and matched comparisons. Resolve scripts relative to this file. Keep baseline captures and use new output directories. Check scale, movement, contact, silhouette, lighting, legibility and input at actual play speed. Preserve the camera, projection, seed, time, weather, display transform and replay across comparisons. Use fast previews, inspect full-resolution results and verify effects in the running game.
+
+Deliver the requested playable build or scoped result. Report verified playable areas and routes against planned totals, new gameplay, unfinished or blocked requirements, tested devices and the single next action. Link the saved project checkpoint and reproducible evidence when available. Distinguish estimates, sampled worlds and actual tests. Never infer device FPS from a video, another GPU or a still. Match the user's language.

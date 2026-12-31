@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>场景复核</title>
+<style>
+:root{color-scheme:dark;--bg:#0a191f;--text:#f6f5ef;--secondary:#a6bdc1;--line:#29434a;--mint:#9fe7cd;--gold:#ffcb70}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}
+main{width:min(1350px,92%);margin:auto;padding:23px 0 44px}
+button{font:inherit;font-weight:600;font-size:14px;line-height:1.45;color:inherit;background:#10292f;border:1px solid #38535b;border-radius:7px;min-height:42px;padding:8px 14px;cursor:pointer}button:hover{background:#25434d}button[aria-pressed=true]{color:#152c32;border-color:var(--gold);background:var(--gold)}button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(28px,3.1vw,44px);line-height:1.28;letter-spacing:-.035em;overflow-wrap:anywhere}h2{font-size:22px;margin-bottom:12px}
+p,.small{font-size:14px;color:var(--secondary)}.row{display:flex;align-items:center;flex-wrap:wrap;gap:9px}.spread{justify-content:space-between}.mono,small{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.09em;color:var(--mint)}
+.top{padding-bottom:16px;margin-bottom:23px;border-bottom:1px solid var(--line)}.top span:last-child{color:var(--secondary)}.title{margin-bottom:21px}
+#viewer{overflow:hidden;position:relative;background:#081318;isolation:isolate;aspect-ratio:16/9;border-radius:11px;--at:48%;--zoom:1;--ox:50%;--oy:50%;touch-action:pan-y}
+#viewer.portrait{max-height:74vh;margin:auto;width:auto}
+.layer{position:absolute;inset:0;overflow:hidden}
+.layer img{width:100%;height:100%;display:block;user-select:none;pointer-events:none;transform:scale(var(--zoom));transform-origin:var(--ox) var(--oy)}
+#front{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+.corner{position:absolute;background:#07161ed9;border-radius:6px;top:10px;left:10px;padding:5px 10px;font-size:13px;font-weight:bold;pointer-events:none}#right{left:auto;right:10px;color:var(--gold)}
+#seam{position:absolute;width:2px;top:0;bottom:0;background:#fff4df;left:var(--at);pointer-events:none;box-shadow:0 0 5px #101e28}
+#seam:after{display:grid;place-items:center;content:'‹　›';font-weight:bold;font-size:16px;color:#143237;border-radius:50%;height:40px;width:40px;position:absolute;top:50%;transform:translate(-50%,-50%);background:#fff5df;box-shadow:0 4px 18px #101e285c}
+#mask{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#viewer:focus-within{outline:3px solid var(--gold);outline-offset:3px}
+#toolbar{margin:14px 0 7px}.marks{display:flex;gap:7px;flex-wrap:wrap}.marks button{font-size:14px}#caption{margin-top:9px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:30px;padding-top:22px;border-top:1px solid var(--line)}article{min-width:0}ol{padding:0;list-style:none;counter-reset:item}
+li{display:grid;grid-template-columns:31px 1fr;gap:9px;margin-bottom:15px;font-size:15px;overflow-wrap:anywhere}li:before{counter-increment:item;content:counter(item,decimal-leading-zero);color:var(--gold);font:600 14px/1.9 monospace}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-bottom:12px}th,td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left;overflow-wrap:anywhere}th{color:var(--mint)}td:last-child{color:var(--gold);font-weight:bold}
+details{margin-top:19px;padding:16px 0;border-top:1px solid var(--line)}summary{cursor:pointer;color:var(--mint)}pre{background:#102930;white-space:pre-wrap;overflow-wrap:anywhere;color:#c3d7de;font:13px/1.65 monospace;max-height:420px;overflow:auto;padding:13px}
+[hidden]{display:none!important}.solo #seam{display:none}.solo.orig #right,.solo.change #left{display:none}
+#gridmark{display:inline-block;width:16px;height:16px;border:2px solid var(--mint);border-radius:4px;transform:rotate(30deg);margin-right:3px}
+@media(max-width:840px){.grid{grid-template-columns:1fr;gap:15px}main{width:92%;padding-top:16px}.title{display:grid;gap:13px}.top{margin-bottom:16px;font-size:11px}button,.marks button{padding:7px 11px;font-size:13px}.marks,.row{gap:6px}.corner{font-size:11px;top:6px;left:6px}#right{right:6px}#seam:after{width:34px;height:34px;font-size:14px}li{grid-template-columns:23px 1fr}.small,p{font-size:13px}h2{font-size:20px}th,td{padding:8px 3px;font-size:13px}}
+</style></head>
+<body><main>
+<div class="row spread top mono"><span class="row"><i id="gridmark"></i> GAME3D　/　REVIEW</span><span>离线画面对照</span></div>
+<div class="row spread title"><h1 id="title"></h1><div id="tabs" class="row"></div></div>
+<figure><div id="viewer"><div class="layer"><img id="b" alt="调整后的画面"></div><div id="front" class="layer"><img id="a" alt="原画面"></div><span id="seam"></span><span class="corner" id="left">A　原版</span><span class="corner" id="right">B　调整后</span><input type="range" id="mask" min="0" max="100" step=".1" value="48" aria-label="拖动比较调整前后"></div>
+<figcaption><div id="toolbar" class="row spread"><div class="marks" id="modes"><button data-at="100">原版</button><button data-at="48">拖动比较</button><button data-at="0">调整后</button></div><div class="marks" id="zooms"><button data-zoom="50,50,1">全景</button><button data-zoom="0,45,2.7">左侧</button><button data-zoom="50,50,2.7">中心</button><button data-zoom="100,45,2.7">右侧</button><button data-zoom="50,100,2.7">下方</button></div></div>
+<p id="caption"></p></figcaption></figure>
+<div class="grid"><article><small>01　/　FINDINGS</small><h2>复核记录</h2><ol id="notes"></ol></article>
+<article><small>02　/　MEASUREMENTS</small><h2>测量结果</h2><p id="label"></p><table><thead><tr><th>指标</th><th>A</th><th>B</th></tr></thead><tbody id="rows"></tbody></table><p id="info"></p></article></div>
+<details><summary>查看条件、测试步骤与文件摘要</summary><pre id="proof"></pre></details>
+</main>
+<script>
+'use strict';
+const data=@@MODEL@@;
+const $=id=>document.getElementById(id),put=(id,s)=>$(id).textContent=s,
+  node=(tag,s)=>{const e=document.createElement(tag);e.textContent=s;return e},v=$('viewer');
+document.title=data.title+' · 画面对照';for(const item of ['title','label','info'])put(item,data[item]);
+put('proof',JSON.stringify(data.checks,null,2));
+for(const note of (data.notes.length?data.notes:['逐个检查主体、边缘和反射，人工验收状态待确认。']))$('notes').append(node('li',note));
+data.rows.forEach(r=>{const tr=node('tr','');for(const cell of r)tr.append(node('td',cell));$('rows').append(tr)});
+const select=(id,predicate)=>Array.from($(id).children).forEach((e,i)=>e.setAttribute('aria-pressed',String(predicate(e,i))));
+function mode(at){
+ v.style.setProperty('--at',at+'%');$('mask').value=at;
+ v.classList.toggle('solo',at===0||at===100);v.classList.toggle('orig',at===100);v.classList.toggle('change',at===0);
+ select('modes',(e,i)=>i===(at===100?0:at===0?2:1))
+}
+function zoom(e){
+ const [x,y,f]=e.dataset.zoom.split(',');
+ v.style.setProperty('--zoom',f);v.style.setProperty('--ox',x+'%');v.style.setProperty('--oy',y+'%');
+ select('zooms',b=>e===b);mode(48)
+}
+$('mask').oninput=e=>mode(+e.target.value);
+for(const b of $('modes').children)b.onclick=()=>mode(+b.dataset.at);
+for(const b of $('zooms').children)b.onclick=()=>zoom(b);
+function show(i){
+ const pair=data.pairs[i],w=pair.a.width,h=pair.a.height;
+ for(const k of ['a','b'])$(k).src=pair[k].url;
+ v.style.aspectRatio=w+'/'+h;v.style.maxWidth='min(100%, '+74*w/h+'vh)';v.style.margin='auto';
+ v.classList.toggle('portrait',w<h);
+ put('caption',w+' × '+h+'　·　'+pair.note+(pair.identical?'　·　两张图的文件内容相同':''));
+ select('tabs',(e,j)=>i===j);zoom($('zooms').firstElementChild)
+}
+data.pairs.forEach((p,i)=>{const b=node('button',({home:'首页',map:'街区',level:'关卡',result:'结果',next:'次日',title:'标题',start:'开始',street:'街区',undo:'撤回'})[p.name]||p.name);b.onclick=()=>show(i);$('tabs').append(b)});
+show(data.first||0)
+</script>
+</body></html>

@@ -1,0 +1,51 @@
+# Resume a production game
+
+Keep one plan and one current checkpoint beside the game source. Reuse equivalent project records if present. In a project running AIDLC, keep its existing card, review, budget and shipping rules. Map area and route tests to those cards. Avoid a second queue or an automatic installation.
+
+## Set up once
+
+Run from the game root. Set `S` to the absolute path of this skill's `scripts` directory. Use Python 3.10+ or `py -3` on Windows. No third-party packages are needed for world tracking.
+
+1. Find the existing plan, last working build, original requirements, entry point and test commands. Reconcile older prototypes against the playable source. Preserve working content and migrate existing requirements with stable IDs. When a checkpoint is missing, recover it from history or verified tests.
+2. For a new plan, adapt [the sample](../assets/plan.json) to `game3d/plan.json`. Replace the entire fictional example with the actual game. Never overwrite a real plan with the sample. Put the intended **whole** world into scope, including unbuilt areas. Record unresolved sizes as assumptions and refine them without reducing the agreed scope. Keep change reasons in project history.
+3. Define each meaningful area by an observable player action, outcome and recovery. Each directed pair in `routes` describes intended travel. Add the reverse edge for two-way travel. Model menus, hubs, portals, chapter unlocks and one-way endings according to the game. Use end-to-end checks for conditional routes, mutually exclusive unlocks and return paths. For procedural worlds use every promised region type plus a published seed matrix, boundaries and stress seeds. Disclose sampling.
+4. Use stable ASCII IDs with letters, digits, underscores or hyphens. Start with a letter, digit or underscore. Each custom card needs a phase and a reproducible `check`, with optional `needs` containing prerequisite IDs. Keep the sample's six non-world phases represented. Add checks for specific requirements, budgets and platforms. Reference the project's test command, fixture or manual input sequence. Split large features by observable behaviour. Keep touched paths and rollback instructions in the active card or handoff.
+5. Keep `game3d/checkpoint.json` and small sanitised test records with the source. Keep a known-good build and a rollback reference in project history. Exclude raw personal data, credentials, machine paths, caches and licensed assets from publication. Keep heavy files in the project's authorised storage. If working without a repository, preserve source, the two JSON files, evidence and restore instructions in a versioned project archive. Verify it reopens. Scratch alone cannot carry progress to another session.
+
+## Run one cycle
+
+Run the real check first. Capture a small immutable UTF-8 JSON result under `game3d/evidence/`. The following illustrates the format for `boot.json`. Replace every value with actual observations. Use a fresh file for each run. Never count a sample or simulated result as gameplay.
+
+```json
+{
+  "source": "src01",
+  "build": "win01",
+  "run": "Windows desktop. Run the tutorial with seed 7, drop cargo, retry and deliver. Trace in runs/tutorial-01.txt.",
+  "passed": true,
+  "checks": {
+    "BOOT": {"passed": true, "observed": "Spawned on the pier. Retry restored one crate. Delivery credited exactly one payment."}
+  }
+}
+```
+
+```sh
+python3 "$S/world.py" next
+python3 "$S/world.py" save --source src01 --build win01 --note "Pier loop passes. Connect the lift using travel scenes." --proof game3d/evidence/boot.json --passed BOOT
+python3 "$S/world.py" next --source src01
+```
+
+Use actual source and build identifiers. A source ID identifies the gameplay revision, including local edits, independent of changes to the checkpoint itself. Use a commit plus a patch identifier, a source manifest digest or an immutable archive ID. Use an immutable build ID, or `unbuilt` when no runnable build exists. Never relabel an earlier build with new source. Verify the project, branch, working tree, build and evidence against the saved identifiers before editing. If the project changed, review the diff, retest impacted and dependent behaviour and reopen invalid checks. For a different game or conflicting work, locate the correct source or merge intentionally. Avoid overwriting another session's work. Use a single writer and re-read before saving.
+
+- `next` reads local records and returns the earliest unfinished phase, one unblocked check, playable and route counts as [verified, planned], and any stale evidence or blockers. Without `--source` it describes the saved state only. Counts include previously verified behaviour. Check `carried_checks` and `world_replayed` before claiming current coverage. The tool never launches a game or runs commands from the plan. Inspect the evidence yourself.
+- `area:pier` requires the local action and recovery. `go:pier:ridge` requires player-controlled travel with a correct arrival and expected state. A destination counts as playable only via a tested path from the start and a tested activity. A teleport used solely for debugging proves neither traversal nor unlocking.
+- `WORLD` requires a replay on the current candidate covering all planned areas and links, cross-area consequences, restart or reload as appropriate and failure recovery. A new source or build needs a fresh sweep after the world is connected. Automate it with the game's own runner. Keep earlier card evidence for unchanged behaviour. Changes to areas or travel also reopen the later phases so added places receive systems, content, art and test coverage. Update area-specific wording as the map grows. `FINAL` requires current release checks and independent end-to-end acceptance. Resolve changed, missing or invalid proof first.
+- For a batch, add one entry per ID to `checks` and name the passing IDs after `--passed`. The run and each selected observation must pass. Compare each observation with its planned check. Include conditions, reviewer where relevant and raw evidence references. Keep failed records separately and reopen those IDs. For native reports, verify the actual exit code and results before exporting this compact summary. Line ending changes invalidate its digest. Preserve exact bytes. Checkpoint receipts track evidence integrity and scope. They cannot judge what a log proves.
+- Use `--reopen ID ...` after regressions or changes. Recheck dependent cards and repeat affected acceptance runs. Include a fresh `WORLD` observation with a later-phase batch when changing candidates, or record the sweep first. Reopen affected downstream areas and routes too. Use `--block ID "cause and recovery"` for an external blocker. Clear it with `--reopen` or an actual passing result. No available next card means inspect blockers or the final status. Work on independent permitted items if possible. A failed or interrupted run is never a pass.
+- Include a short `--note` with changes, remaining risk, how to run, rollback point and the next concrete move. Update after a tested batch, before switching contexts and on interruption. Save without `--passed` to preserve unfinished work. Check exit status and run `next` again. Preserve the last working build and version the checkpoint with the project.
+
+```sh
+python3 "$S/world.py" save --source src02 --build win02 --proof game3d/evidence/lift.json --passed area:pier go:pier:ridge area:ridge --note "Replay lift test. Next connect town. Fallback win01."
+python3 "$S/world.py" save --source src03 --build unbuilt --block go:ridge:town "Missing target module. Restore the pinned toolchain." --note "Travel code staged. Rebuild and test town arrival. Fallback win02."
+```
+
+Use `python3 "$S/world.py" --root "/path/to/game" next` from another directory. If Python is unavailable, record the same fields and perform the checks manually. Preserve existing machine-written receipts and reconcile pending results when tooling returns.
