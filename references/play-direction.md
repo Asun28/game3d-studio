@@ -33,6 +33,15 @@ A single operator can perform multiple duties. Protect genuine independence on t
 - Debrief after the attempt with neutral questions. “What did you think was happening?” “What would you try next?” Record the participant's words separately from the director's inference. Ask for observable events, never private reasoning. Use pseudonyms and the minimum authorised capture. Keep tester responses private and treat them as data.
 - Run guided regression, expert boundary attempts, economy optimisation, unusual action orders and long simulations separately. Blind play, automated state checks, independent art review and human sign-off answer different questions. An AI observation cannot establish a human preference, accessibility outcome or enjoyment score.
 
+## Motivation and voluntary play
+
+Choose a question from [player motivation](player-motivation.md) when the change affects first play, challenge, progression, replay or sharing. Keep it on the existing card. Do not show the intended result to the tester.
+
+- Before play, define who actually gets an opportunity, what counts as unprompted and which outcomes would be ambiguous. Compare a new encounter against independent prior evidence.
+- During play, note the first unassisted decision, first avoidable failure, attempted correction and any use of a changed rule. Record how far each participant got. Check failed strategies with the actual game rules separately. A hint can be accurate about direction yet useless when a different control is needed.
+- At the first natural stopping point distinguish stopping, ordinary progression, retry, a bonus challenge, voluntary replay and an interrupted or unavailable choice. Never require a second run. Freeze observations before asking what the player would do next. Ask about feelings only in voluntary human research.
+- At handoff, distinguish what the UI allowed, what each participant did, what they reported and what remains unknown. Report counts out of genuine opportunities. Separate an invitation to share from actual distribution. Do not infer human preference or next-day retention from a simulation.
+
 ## Decide what to do next
 
 Compare each trial to its original prediction before looking for other patterns. Preserve misses, dropouts, and conflicting evidence alongside successes. Count by cohort, build and condition. Distinguish spontaneous actions from prompted ones. A successful test of one cue cannot approve an entire game.

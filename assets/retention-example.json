@@ -1,0 +1,16 @@
+{
+  "schema": "game3d/first-play-utc-exact/v1",
+  "population": "fixture",
+  "build": "demo-1",
+  "platform": "example",
+  "variant": "control",
+  "segment": "synthetic",
+  "first": "2026-11-01",
+  "last": "2026-11-03",
+  "through": "2026-11-08",
+  "cohorts": [
+    {"day0":"2026-11-01","players":10,"d1":3,"d7":4,"d30":null},
+    {"day0":"2026-11-02","players":90,"d1":9,"d7":null,"d30":null},
+    {"day0":"2026-11-03","players":0,"d1":0,"d7":null,"d30":null}
+  ]
+}
