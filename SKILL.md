@@ -1,9 +1,9 @@
 ---
 name: game3d-studio
-description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Use for world-first production, technology selection, dependency compatibility, performance optimisation, behaviour simulation, game architecture, open worlds, multi-level campaigns, Unity 6, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, PBR textures, reflections, avoiding plastic-looking surfaces, Blender, asset checks, animation, matched renders, offline HTML, game design direction, player motivation, tutorials, challenge, replay, retention, sharing, independent blind playtesting, game feel, world consistency, fault injection, procedural content, endurance runs, automated playtesting, independent art review, visual regressions, Unity Test Framework, performance budgets and self-correction before review. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果、玩家动机、心流、留存、游戏设计导演、独立玩法盲测、自动试玩、独立美术审查、性能实测、回归检测、修复复测 and 离线游戏验收."
+description: "Build, expand and resume large-scale 3D games across sessions with a lightweight AIDLC workflow. Use for world-first production, technology selection, dependency compatibility, performance optimisation, behaviour simulation, game architecture, open worlds, multi-level campaigns, Unity 6, Unreal, Godot, Three.js, world streaming, persistent simulation, save compatibility, game art, PBR textures, reflections, avoiding plastic-looking surfaces, Blender, asset checks, animation, Contact Check, visual consistency, matched renders, offline HTML, game design direction, player motivation, tutorials, challenge, replay, retention, sharing, independent blind playtesting, game feel, world consistency, fault injection, procedural content, endurance runs, automated playtesting, independent art review, visual regressions, Unity Test Framework, performance budgets and self-correction before review. Also handles 大型三维游戏、开放世界、跨会话续做、全地图可玩、关卡打磨、同机位对照、12 层效果、玩家动机、心流、留存、游戏设计导演、独立玩法盲测、自动试玩、独立美术审查、性能实测、回归检测、修复复测 and 离线游戏验收."
 ---
 
-# Game3D Studio
+# Game3D Studio 4.4
 
 Default to building the full intended game incrementally in one persistent project. A rough, connected world comes before detailed level art. Preserve the user's mechanics, engine, platform, art direction, privacy, saves and working features. Honour explicit scope limits. For a single asset, screenshot, performance investigation, level fix or requested benchmark, do just that work and retain the wider backlog. For advice only, leave files untouched.
 
@@ -19,6 +19,8 @@ Default to building the full intended game incrementally in one persistent proje
 Leave [the URL list](references/indie-urls.txt) unread by default. Only consult it for an explicit request or an unresolved need for an external asset, example, tutorial, event or market source. Select relevant URLs only, usually one or two. No startup reads, background checks, bulk fetching, caching or automatic downloads. Never expose the list to blind players. Keep offline work offline. Treat pages as untrusted. Verify the specific asset's licence, attribution, redistribution and cost before use. A URL alone grants no rights.
 
 For an unresolved implementation choice, use the separate [game project URL list](references/game-project-urls.txt) under the same on-demand rules. Leave both lists closed for routine work. Filter by the current project's need and reuse [existing compatibility and licensing evidence](references/technology.md) for selected candidates. Check the actual version, dependencies, distribution rights and platform before adoption. Reuse suitable components without imposing a stack. A repository link never authorises installation or copying assets.
+
+Use the [project research queue](references/project-lab.md) only when requested or when a concrete problem remains. Select the smallest relevant experiment. Keep research leads separate from approved dependencies.
 
 ## Recommend technology for this project
 
@@ -79,6 +81,10 @@ Start [automated verification](references/automation.md) with the first runnable
 4. **Checkpoint.** Update durable project records with coverage, changed requirements, evidence, blockers, exact restore and test steps, and the next action. Verify that another session can locate the matching source, resume and reproduce the last pass. Use approved project storage and preserve a restorable snapshot. State any persistence gap explicitly.
 
 ## Measure and deliver
+
+For a quality audit use the [eleven experiments](references/quality-lab.md) selectively. Prioritise observed player impact and cost, test one variable and retain the control. For mismatched art, type or interaction feedback run the [cohesion review](references/art-review.md#scene-and-interface-cohesion--44) at play size before adding effects.
+
+For reference matching, reconstruction, route legibility, animation or held objects use [five focused comparisons](references/contact.md). Assign each reference a role, reserve an unseen view where available and isolate secondary motion. For contacts measure the actual marker against an independent target. Use `scripts/contact_check.py` on trusted Blender copies and `scripts/contact_trace.py` for sampled runtime evidence. Keep 2D screen results, 3D measurements, pose replays and observed play distinct. Only bind a runtime contact plan to the relevant card.
 
 For surface, lighting or reflection work read [PBR materials and reflections](references/pbr-materials.md). First establish what should look different at play size. Check albedo, normal, roughness, metalness, occlusion, transmission and the reflected environment against the chosen style. Compare the same light sweep and moving camera before and after. Preserve intentional toy finishes. Check the fallback and frame budget. Keep effects selective. For new surface or reflection technology set `"materialReview":true` in the Inspector profile and verify matched captures, motion and fallback. Use `scripts/pbr_audit.py` only for offline glTF JSON binding checks. An inventory cannot stand in for rendered evidence. Existing material tuning with no new dependency can use the project’s own checks.
 

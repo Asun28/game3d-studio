@@ -51,6 +51,8 @@ Start at 00 with everything optional disabled. Save each next frame with one add
 
 ## Reusable art direction and scene comparisons
 
+Apply [reference, route and motion comparisons](contact.md) where relevant. Protect the primary action when the character, environment and interface are composited. Use [one focused experiment](quality-lab.md) to explain an observed difference.
+
 Compare a representative view from each major environment using the same camera, seed, time, weather, exposure and replay for each before/after pair. In motion check weight transfer, joint limits, hands on props, feet, collision and hit timing. Verify normal play, fail/retry, success, muted audio, reduced motion and touch input where applicable. For a major art pass, have a fresh reviewer inspect actual frames and motion, then rerender after fixes. Keep AI critique distinct from human acceptance.
 
 Establish palette, physical scale, UI spacing, motion duration and sound cues in the existing project conventions. Compare the same states and devices. A changed pre-rendered plate does not add real-time geometry. Always distinguish a still, a live effect and a playable 3D scene. Retain original screenshots and evidence of any unresolved visual compromises.

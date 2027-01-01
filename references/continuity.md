@@ -4,6 +4,8 @@ Keep one plan and one current checkpoint beside the game source. Reuse equivalen
 
 For cards introducing technology, declare `"technology":["terrain"]` with the exact candidate IDs. Follow [technology evidence](technology.md) to bind per-card inputs and a fresh receipt to the proof. `world.py next` checks a marked next card and rechecks accepted evidence. Missing, changed or incompatible evidence reopens affected work. Revalidate technology cards on the current source and build before advancing. Carry unrelated historical checks under the existing rules. Other cards retain their original workflow.
 
+For a card requiring measured contact in play, follow [contact evidence](contact.md#optional-checkpoint). Bind the frozen runtime plan via `contact_sha256` and keep its report, plan and trace available on resume. This is optional and independent of technology and first-play checks.
+
 ## Set up once
 
 Run from the game root. Set `S` to the absolute path of this skill's `scripts` directory. Use Python 3.10+ or `py -3` on Windows. No third-party packages are needed for world tracking.

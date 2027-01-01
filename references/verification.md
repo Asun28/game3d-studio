@@ -12,6 +12,10 @@ python3 "$S/game3d.py" inspect studio/world.blend --out scene-check
 
 Probe reports the machine on which it ran. Dedicated memory comes from nvidia-smi where available. Other GPU and shared memory figures may be unknown. For glTF 2.0, asset reads JSON metadata without fetching resources. Count mesh triangles before instancing, skins, joints, channels, external references and required decoders. Counts do not prove valid weights, clip quality or offline playability. For Blender, inspect samples the timeline and records cameras, rigs, textures, colour spaces and packing. Untrusted scenes must not be opened. Disabled automatic execution is not a security boundary.
 
+## Contact and release
+
+Use [contact checks](contact.md) for an authored scene and its in-game movement. Report peak drift, first breach, interval bounds and missing observations. Inspect release and reacquisition at play size. Keep independent reference views and control renders private.
+
 ## Render
 
 ```sh

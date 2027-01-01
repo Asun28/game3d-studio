@@ -100,6 +100,12 @@ def compile_plan(plan):
             require(isinstance(ids, list) and 0 < len(ids) <= 85 and
                     all(nonempty(i) and "," not in i and len(i) <= 110 for i in ids)
                     and len(set(ids)) == len(ids), f"Invalid technology selection for {key}")
+        require(not any(k != "contact_sha256" and re.fullmatch(r"contacts?[-_ ]?sha[-_ ]?256", k, re.I)
+                        for k in card), f"Use contact_sha256 for {key}")
+        if "contact_sha256" in card:
+            stamp = card["contact_sha256"]
+            require(isinstance(stamp, str) and re.fullmatch("[0-9a-f]{64}", stamp),
+                    f"Invalid contact plan digest for {key}")
         tasks[key] = (phase, check, needs)
     for phase in PHASES:
         require(any(p == phase for p, _, _ in tasks.values()), f"Add an acceptance card for {phase}")
@@ -128,6 +134,8 @@ def compile_plan(plan):
                 scope.append(cards[key]["blind_kind"])
         if "technology" in cards.get(key, {}):
             scope = [scope, "game3d/technology/v1", sorted(cards[key]["technology"])]
+        if "contact_sha256" in cards.get(key, {}):
+            scope = [scope, "game3d/contact/v1", cards[key]["contact_sha256"]]
         signatures[key] = digest([identity, scope, [signature(dep) for dep in needs]])
         visiting.remove(key)
         return signatures[key]
@@ -138,7 +146,10 @@ def compile_plan(plan):
 
 
 def evidence(root, name):
-    path = (root / name).resolve()
+    try:
+        path = (root / name).resolve()
+    except RuntimeError as exc:
+        raise ValueError("Unresolvable evidence path") from exc
     require(path.is_relative_to(root) and not Path(name).is_absolute() and path.is_file()
             and path.stat().st_size > 0 and path not in (root / "game3d" / "checkpoint.json",
                                                         root / "game3d" / "plan.json"),
@@ -164,6 +175,15 @@ def check_attachments(root, proof):
                 and review["build"] == proof["build"]
                 and digest(review) == digest(first_play(path.parent, review["design_sha256"])),
                 "First-play evidence changed or does not support this design")
+    if "contact_trace" in proof:
+        from contact_trace import replay as replay_contact
+        ref = proof["contact_trace"]
+        _, measured = linked(ref)
+        _, plan = evidence(root, ref["plan"])
+        _, samples = evidence(root, ref["trace"])
+        require(measured["status"] == "PASS" and measured["card"] in proof["checks"]
+                and digest(measured) == digest(replay_contact(plan, samples, proof["build"])),
+                "Invalid or changed contact evidence")
     if "art_review" in proof:
         from art_review import evaluate
         path, art = linked(proof["art_review"])
@@ -282,6 +302,13 @@ def check_card(plan, key, proof, review, source, build, root=None):
         actual = technology(root, key, card["technology"], "adopt")["receipt"]
         require(actual["source"] == source and actual["build"] == build
                 and row.get("technology") == actual["sha256"], f"Stale technology proof for {key}")
+    if "contact_sha256" in card:
+        require(root is not None and "contact_trace" in proof, f"Missing contact trace for {key}")
+        ref = proof["contact_trace"]
+        sha, raw = evidence(root, ref["path"])
+        measured = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique)
+        require(sha == ref["sha256"] and measured["card"] == key and
+                measured["plan_sha256"] == card["contact_sha256"], f"Wrong contact plan for {key}")
     if card.get("blind_play"):
         require(review and review["card"] == key and review["prediction"] == card["check"],
                 f"Need independent first play matching the frozen prediction for {key}")
@@ -326,7 +353,8 @@ def report(root, plan, tasks, signatures, state):
         except (ValueError, KeyError, TypeError, AttributeError):
             stale[key] = "evidence missing or changed"
             continue
-        if ((key in ("WORLD", "FINAL") or blind or plan["cards"].get(key, {}).get("technology"))
+        if ((key in ("WORLD", "FINAL") or blind or plan["cards"].get(key, {}).get("technology")
+                or "contact_sha256" in plan["cards"].get(key, {}))
                 and (receipt["source"], receipt["build"]) != (state["source"], state["build"])):
             stale[key] = "replay on current candidate"
         else:

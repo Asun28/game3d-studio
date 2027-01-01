@@ -1,0 +1,7 @@
+{
+  "scene": "Contact test",
+  "contacts": [
+    {"name":"Moving grip", "frames":[1,10], "marker":{"object":"Grip"}, "support":{"object":"Pan"}, "limit_mm":2},
+    {"name":"Planted foot", "frames":[1,10], "marker":{"object":"Sole"}, "travel":{"object":"Controller"}, "limit_mm":2}
+  ]
+}

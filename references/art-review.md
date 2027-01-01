@@ -30,3 +30,19 @@ The utility randomises A/B order, checks the media against the packet inventory 
 - **BLOCKED (2)** includes missing, mismatched, incomplete or self-reviewed evidence. A missing report, interrupted command or stale candidate remains open.
 
 A source .blend digest only identifies the Blender asset. Use actual player captures for player acceptance. Bind the review to the matching [project checkpoint](continuity.md#bind-art-timing-and-editor-evidence). Keep the original source, render evidence, labels and raw response in private project storage.
+
+## Scene and interface cohesion · 4.4
+
+When a game looks assembled from unrelated parts, start with a representative composition at play size. Use an authorised image or original in-engine mock-up with the character, environment, props and interface together. Record palette, outline weight, perspective, screen scale, shadow direction, material finish and type hierarchy. Keep the clean background, character and controls separately editable. An image is a direction reference. Confirm the result in the running game.
+
+| Symptom | Isolate one cause | Check after repair |
+| --- | --- | --- |
+| Character looks pasted on | Compare line weight, edge softness, saturation, light direction and contact shadow against nearby props. Match art direction before adding shadows. | Step through stance, lift and landing. Check shadow placement without hiding a sliding foot. |
+| Text looks unrelated | Choose an approved family, weight and contrast suited to the scene. Add a stroke or shadow only where the style needs it. | Test CJK, numerals, substitutions, long translations, small screens, scaling and an offline fallback. |
+| Controls feel inert | Match bevels or flat silhouettes to the art. Give focus, down, cancel, disabled and release distinct states. | Press, drag off, release and repeat rapidly. Keep the hit area stationary. Never commit on cancel or twice. |
+| All actions compete | Pick the current primary action. Reduce competing emphasis, retain access to secondary actions, labels and keyboard focus. | Ask a fresh player what they would do first. Check the actual first input and whether secondary actions remain discoverable. |
+| Screen feels lifeless | Make a small idle loop, glance or acknowledgement follow a state change. Limit concurrent motion and sounds. | Verify feedback on success and refusal, interruption, repeated input, mute and reduced motion. Ensure the displayed total settles to the real value. |
+
+**Practice case · pet room.** Lock one original view showing the pet, floor, bowl and actions. Compare the outline of a paw to the edge of the bowl and furniture at the same depth. A broad ink line on the pet against unlined furniture can keep the pet looking cut out even with a correct shadow. Test one edge change before altering the shadow. On a feeding task watch whether a fresh player finds Feed first, can still reach Play and Shop, and sees the pet react once as food decreases once. Try cancelling, interrupting the count and reopening the shop. Verify idle breathing never masks the response. Preserve the untouched version. Use this as an exercise only, with each game's own action hierarchy.
+
+Use a deliberate one-layer mismatch as a diagnostic, freeze other layers, restore the original and verify the controls. Compare intact and altered views with the procedure above. Ask fresh reviewers independently for the first action and the location and consequence of a mismatch before revealing variants. Keep ties and dissent. Ratings can vary between evaluations. Do not use a small decimal-score rise as a release gate, commercial prediction or substitute for observed behaviour. Intentional flat art, quiet scenes and equally important choices remain valid.
