@@ -38,6 +38,8 @@ def event_test(case):
         self.assertEqual(hook["type"], "command")
         self.assertIn("tools/guard.py", hook["command"])
         google = client == "antigravity"
+        if not google:
+            self.assertEqual(hook.get("onFailure"), "block")
         self.assertEqual("--antigravity" in hook["command"], google)
         body = {"cwd": str(ROOT/cwd)}
         if google:
@@ -61,8 +63,8 @@ def event_test(case):
 class Events(unittest.TestCase):
     def test_inventory(self):
         self.assertEqual(len({q[0] for q in CASES}), len(CASES))
-        self.assertGreaterEqual(sum(q[1] for q in CASES), 118)
-        self.assertGreaterEqual(sum(not q[1] for q in CASES), 103)
+        self.assertGreaterEqual(sum(q[1] for q in CASES), 178)
+        self.assertGreaterEqual(sum(not q[1] for q in CASES), 142)
 
     def test_bad_input(self):
         for raw in (b"{", b"[]", b"null", b"{}", b"\xff", b"0"*2_000_001):
@@ -100,7 +102,7 @@ class Navigation(unittest.TestCase):
         self.root = Path(folder.name).resolve()
         for file in ("AGENTS.md", "SKILL.md"):
             shutil.copy(ROOT/file, self.root/file)
-        for directory in ("docs", "references", "scripts", "assets", "agents", "tools"):
+        for directory in ("docs", "references", "scripts", "assets", "agents", "tools", ".github"):
             shutil.copytree(ROOT/directory, self.root/directory, ignore=shutil.ignore_patterns("__pycache__"))
 
     def test_length_and_local_references(self):
