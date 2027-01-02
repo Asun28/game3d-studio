@@ -43,13 +43,11 @@ def codex_turn(body, index):
             "arguments":encode(args),"status":"completed"}
     if index == 2:
         tools = {t.get("name"): t.get("type") for t in body.get("tools", [])}
-        print("Patch type", tools.get("apply_patch"), list(tools.keys())[:22], flush=True)
+        if tools.get("apply_patch") != "custom":
+            raise ValueError("Missing patch tool")
         patch = "*** Begin Patch\n*** Add File: "+LOCK+"\n+fixture\n*** End Patch\n"
         item = {"type": "custom_tool_call", "id": "ctc_2", "call_id": "call_2", "name": "apply_patch",
                 "input": patch, "status": "completed"}
-        if tools.get("apply_patch") == "function":
-            item = {"type": "function_call", "id": "fc_2", "call_id": "call_2", "name": "apply_patch",
-                    "arguments": encode({"input": patch}), "status": "completed"}
     if index >= 3:
         item = {"type":"message","role":"assistant","id":"msg_3","status":"completed",
                 "content":[{"type":"output_text","text":"Test complete.","annotations":[]}]}
@@ -90,7 +88,7 @@ def google_turn(command, index, stream, lock):
            "toolSummary": "Local fixture"}
     name = "run_command"
     if command == LOCK:
-        name, arg = "write_file", {"Path": lock, "Content": "fixture", "Overwrite": False, "Append": False, "toolSummary": "Local fixture"}
+        name, arg = "write_file", {"Path": lock, "Content": "fixture", "Overwrite": False, "Append": False}
     part = ({"functionCall": {"name": name, "args": arg}} if index == 0
             else {"text": "Test complete."})
     msg = {"candidates": [{"content": {"role": "model", "parts": [part]},
@@ -138,11 +136,6 @@ class Fixture(BaseHTTPRequestHandler):
                 reply = claude_turn(body, i if active else 3, self.server.lock)
             elif path.endswith((":streamGenerateContent", ":generateContent")):
                 active = "run_command" in encode(body.get("tools", []))
-                if i == 0:
-                    for t in body.get("tools", []):
-                        for decl in t.get("functionDeclarations", t.get("function_declarations", [])):
-                            if decl.get("name") == "write_file":
-                                print("write_file", list(decl), decl.get("parameters", {}).get("required"))
                 if active:
                     self.server.received.append(encode(body["contents"]))
                 stream = ":streamGenerateContent" in path
@@ -229,7 +222,16 @@ def app_server(exe, root, env, verify=None):
 
 def codex_fixture(exe, root, env, endpoint):
     config = Path(env["CODEX_HOME"])/"config.toml"
-    config.write_text(f'''model = "gpt-5.4"
+    catalog = config.with_name("models.json")
+    catalog.write_text(encode({"models": [{
+        "slug": "fixture", "display_name": "Fixture", "supported_reasoning_levels": [],
+        "shell_type": "unified_exec", "visibility": "list", "supported_in_api": True, "priority": 1,
+        "model_messages": {"instructions_template": "Use the fixture only."},
+        "support_verbosity": False, "apply_patch_tool_type": "freeform",
+        "truncation_policy": {"mode": "tokens", "limit": 10000}, "experimental_supported_tools": []
+    }]}), encoding="utf-8")
+    config.write_text(f'''model = "fixture"
+model_catalog_json = {encode(str(catalog))}
 model_provider = "fixture"
 check_for_update_on_startup = false
 [model_providers.fixture]
@@ -295,7 +297,6 @@ def google_fixture(argv, root, env, server):
               "HOOK_DENY", denied, "WROTE", effect, "READ_EXECUTED", MARKER in proof,
               "WITNESS", seen, "GATE", "denied_actions" in out.stdout)
         if not ok or effect or not server.received or out.returncode:
-            print("Tool response", server.received[-1][-650:] if len(server.received)>1 else "none")
             print("Client gate", "denied_actions" in out.stdout, "invalid input", "invalid" in proof.lower())
             raise SystemExit("Antigravity decision incomplete")
 
@@ -328,7 +329,6 @@ def probe(client, executable):
             print("CLI codex", platform.system(), "turns", len(server.received), "hooks", statuses,
                   "READ_EXECUTED", MARKER in proof, "HOOK_DENIALS", proof.count(DENY), "WROTE", wrote)
             if statuses != ["completed", "blocked", "blocked"] or proof.count(DENY) < 2 or wrote:
-                print("Patch response", proof[-640:])
                 raise SystemExit("Codex hook event sequence failed")
             return
         elif client == "claude":
