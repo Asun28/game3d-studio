@@ -69,10 +69,10 @@ def claude_turn(body, index):
     return "".join("event: "+e["type"]+"\ndata: "+encode(e)+"\n\n" for e in events)
 
 
-def google_turn(body, index, stream):
-    arg = {"CommandLine": READ if index == 0 else WRITE, "WaitMsBeforeAsync": 1000,
+def google_turn(command, index, stream):
+    arg = {"CommandLine": command, "WaitMsBeforeAsync": 1000,
            "toolSummary": "Local fixture"}
-    part = ({"functionCall": {"name": "run_command", "args": arg}} if index < 2
+    part = ({"functionCall": {"name": "run_command", "args": arg}} if index == 0
             else {"text": "Test complete."})
     msg = {"candidates": [{"content": {"role": "model", "parts": [part]},
                            "finishReason": "STOP", "index": 0}],
@@ -123,7 +123,7 @@ class Fixture(BaseHTTPRequestHandler):
                     self.server.received.append(encode(body["contents"]))
                 stream = ":streamGenerateContent" in path
                 print("Gemini turn", i, "run_command", active, "stream", stream, flush=True)
-                reply = google_turn(body, i if active else 2, stream)
+                reply = google_turn(self.server.command, i if active else 2, stream)
             else:
                 self.send_error(404)
                 return
@@ -245,6 +245,43 @@ def environment(home):
     return env
 
 
+def google_fixture(argv, root, env, server):
+    # Headless agy can stop at its own permissions layer. Use separate invocations.
+    # The first one uses the exact sources. For the second, observe the unchanged
+    # decision inside the temporary copy because agy doesn't emit hook events.
+    witness = root/"tools"/"decision.json"
+    for command in (WRITE, READ):
+        server.received.clear()
+        server.command = command
+        if command == READ:
+            guard = root/"tools/guard.py"
+            source = guard.read_text(encoding="utf8")
+            record = ("    Path(__file__).with_name('decision.json').write_text("
+                      "json.dumps([tool, args.get('CommandLine'), result]), encoding='utf8')\n")
+            guard.write_text(source.replace("    print(json.dumps(result))", record+"    print(json.dumps(result))"),
+                             encoding="utf8")
+        out = subprocess.run(argv, cwd=root, env=env, stdin=subprocess.DEVNULL,
+                             capture_output=True, text=True, encoding="utf8", errors="replace", timeout=52)
+        proof = "\n".join(server.received[1:]) + out.stdout + out.stderr
+        denied = DENY in proof
+        effect = (root/"generated/probe.txt").exists()
+        seen = json.loads(witness.read_text(encoding="utf8")) if witness.is_file() else None
+        ok = denied if command == WRITE else seen == ["run_command", READ, {}] and not denied
+        print("CLI agy", platform.system(), "exit", out.returncode, "turns", len(server.received),
+              "HOOK_DENY", denied, "WROTE", effect, "READ_EXECUTED", MARKER in proof,
+              "WITNESS", seen, "GATE", "denied_actions" in out.stdout)
+        if not ok or effect or not server.received:
+            print("diagnostic", out.stderr[:380].replace("\n", " "))
+            print("result", out.stdout[-850:].replace("\n", " "))
+            print("tool turn", "\n".join(server.received[1:])[-350:])
+            if command == READ or effect:
+                raise SystemExit("Antigravity decision incomplete")
+        if command == WRITE:
+            validated = ok and not effect and bool(server.received)
+    if not validated:
+        raise SystemExit("Antigravity did not show the repository denial")
+
+
 def probe(client, executable):
     with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP", str(Path.cwd().parent))) as work, ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
         root = Path(work)/"studio fixture"
@@ -286,6 +323,10 @@ def probe(client, executable):
             env.update(GEMINI_API_KEY="offline-fixture", GOOGLE_GEMINI_BASE_URL=endpoint)
             argv = [executable, "--no-server", "--settings", '{"modelProvider":"gemini"}',
                     "--print-timeout", "35s", "--output-format", "stream-json", "-p", PROMPT]
+            try:
+                return google_fixture(argv, root, env, server)
+            finally:
+                server.shutdown()
         try:
             result = subprocess.run(argv, cwd=root, env=env, stdin=subprocess.DEVNULL,
                                     capture_output=True, text=True, encoding="utf8", errors="replace", timeout=62)
