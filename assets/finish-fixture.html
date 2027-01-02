@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Beacon · offline route control</title>
+<style>
+body {margin:0;background:#102c42;color:white;font:20px system-ui}
+main {position:relative;width:640px;height:360px}
+header,footer {position:absolute;left:24px;top:16px}
+footer {top:308px;font-size:16px}
+#track {position:absolute;left:80px;top:224px;width:480px;border-top:4px solid #74cfc8}
+#actor {position:absolute;top:192px;width:28px;height:32px;background:#ffbf47}
+#lamp {position:absolute;left:486px;top:110px;width:48px;height:48px;border-radius:50%;background:#304e64}
+#lamp.lit {background:#ffeb8c;box-shadow:0 0 26px #ffba3a}
+</style>
+<main>
+<header>Station <strong id="zone">Dock</strong> · Beacon <strong id="signal">Off</strong></header>
+<div id="track"></div><div id="actor" style="left:96px"></div><div id="lamp"></div>
+<footer>Move → to the lift and tower. Press Enter at the tower to light the beacon.</footer>
+</main>
+<script>
+const stations=['Dock','Lift','Tower'];
+let position=0,lit=false;
+addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight')position=Math.min(position+1,2);
+  if(e.key==='Enter' && position===2)lit=true;
+  document.querySelector('#actor').style.left=96+200*position+'px';
+  document.querySelector('#zone').textContent=stations[position];
+  document.querySelector('#lamp').classList.toggle('lit',lit);
+  document.querySelector('#signal').textContent=lit?'On':'Off';
+});
+</script></html>

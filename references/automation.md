@@ -17,6 +17,8 @@ Use the project's established tests when they cover the behaviour. These command
 4. On failure preserve the first bad action, expected and observed state, logs and frame or interval. Isolate the cause against the last good build. Fix it within the authorised scope. Replay the failed path and neighbouring cases on the changed build with the same inputs and budgets. Keep every failed attempt. Reproduce intermittent failures rather than selecting a lucky rerun. If a test is wrong, document why, version it and rerun both builds. Never silently replace the baseline.
 5. When evidence is incomplete, mark the specific check blocked. Continue independent work. Reopen affected cards immediately. Keep the rollback build, first failure, final evidence and next action with the project. At milestone review ask a fresh reviewer to complete the task and inspect motion, interaction, readability and state independently. Resolve and rerun concrete defects. Retain uncertainty and respect any human approval boundary.
 
+For a completion claim select one [continuous finish route](playable-iteration.md#optional-single-file-finish-evidence) with a separate outcome. Use an equivalent project check for served or native games. Keep recovery and persistence tests alongside it.
+
 ## Pick the project adapter
 
 Use the [Three.js replay and counters](three.md), [Unity 6 input and timing guide](unity6.md), [Blender inspection and matched renders](verification.md#render) and [independent art review](art-review.md) as applicable. Pair each production card with the relevant evidence. Keep current project settings. The examples use demonstration budgets only. Use an available reviewer within the approved budget. Never launch paid tools automatically.

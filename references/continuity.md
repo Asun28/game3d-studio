@@ -61,6 +61,8 @@ Use `python3 "$S/world.py" --root "/path/to/game" next` from another directory. 
 
 When storing an automated browser replay with the project, use its HTML SHA-256 as the build ID. Add a top-level `"verified_suite":{"path":"game3d/evidence/test2/verify.json","sha256":"…"}` to the compact proof above. Copy the digest from verify.sha256. Include the actual case ID, observed player consequence and unresolved limitations in the proof. Keep that proof outside the immutable run directory. The tracker checks the PASS receipt, matching build and recorded file digests at save and resume. Preserve raw files with exact line endings. Missing or modified replay data reopens the check. A passing replay alone never signs off the whole world or a release.
 
+For a predeclared end-to-end HTML objective add [finish_route](playable-iteration.md#optional-single-file-finish-evidence) to the relevant custom card. Keep the reviewed suite, delivered HTML and verified_suite proof. Save and resume recheck every round of the named case. Preserve ordinary smoke tests and other engine workflows independently.
+
 ## Bind art, timing and Editor evidence
 
 For the checks you actually ran, add the corresponding optional fields to the top level of a compact proof. Each link has a project-relative `path` and the exact file `sha256`. Preserve the original directory layout. Only reference results for this build, source and card. Use actual hashes instead of the illustrative ellipses.

@@ -106,6 +106,11 @@ def compile_plan(plan):
             stamp = card["contact_sha256"]
             require(isinstance(stamp, str) and re.fullmatch("[0-9a-f]{64}", stamp),
                     f"Invalid contact plan digest for {key}")
+        require(not any(k != "finish_route" and re.fullmatch(r"finish[-_ ]?routes?", k, re.I)
+                        for k in card), f"Use finish_route for {key}")
+        if "finish_route" in card:
+            from finish_route import validate
+            validate(card["finish_route"])
         tasks[key] = (phase, check, needs)
     for phase in PHASES:
         require(any(p == phase for p, _, _ in tasks.values()), f"Add an acceptance card for {phase}")
@@ -136,6 +141,8 @@ def compile_plan(plan):
             scope = [scope, "game3d/technology/v1", sorted(cards[key]["technology"])]
         if "contact_sha256" in cards.get(key, {}):
             scope = [scope, "game3d/contact/v1", cards[key]["contact_sha256"]]
+        if "finish_route" in cards.get(key, {}):
+            scope = [scope, "game3d/finish-route/v1", cards[key]["finish_route"]]
         signatures[key] = digest([identity, scope, [signature(dep) for dep in needs]])
         visiting.remove(key)
         return signatures[key]
@@ -302,6 +309,12 @@ def check_card(plan, key, proof, review, source, build, root=None):
         actual = technology(root, key, card["technology"], "adopt")["receipt"]
         require(actual["source"] == source and actual["build"] == build
                 and row.get("technology") == actual["sha256"], f"Stale technology proof for {key}")
+    if "finish_route" in card:
+        try:
+            from finish_route import check
+            check(root, card["finish_route"], proof, evidence)
+        except (ImportError, IndexError, OverflowError, RecursionError, SyntaxError) as exc:
+            raise ValueError("Cannot validate finish evidence") from exc
     if "contact_sha256" in card:
         require(root is not None and "contact_trace" in proof, f"Missing contact trace for {key}")
         ref = proof["contact_trace"]
@@ -354,6 +367,7 @@ def report(root, plan, tasks, signatures, state):
             stale[key] = "evidence missing or changed"
             continue
         if ((key in ("WORLD", "FINAL") or blind or plan["cards"].get(key, {}).get("technology")
+                or "finish_route" in plan["cards"].get(key, {})
                 or "contact_sha256" in plan["cards"].get(key, {}))
                 and (receipt["source"], receipt["build"]) != (state["source"], state["build"])):
             stale[key] = "replay on current candidate"

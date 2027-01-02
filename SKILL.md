@@ -55,6 +55,8 @@ Choose the earliest unmet dependency. Fix broken controls, crashes, navigation, 
 
 Use [engine and scale checks](references/production.md) when setting up or expanding the project. Separate content from code. Use shared prefabs or components, data-driven encounters, deterministic seeds, region streaming, distance-based simulation and asset budgets where they solve demonstrated needs. Exercise load, unload, revisit and fast traversal early. Keep persistent state independent of visible geometry. Size player-facing goals and tests to the actual project.
 
+For a new playable loop, motion or difficulty revision, or a finish claim, use [playable iteration](references/playable-iteration.md). State the ordinary input, route and visible consequence. Iterate on actual play, asset alignment and challenge. Recheck the delivery copy. Report arrival separately from completing the objective. Use an optional finish_route card for continuous offline HTML evidence. Keep approved tools, budgets and the world plan.
+
 ## Verify every playable change before review
 
 Use explicit failure checks that survive optimisation. For changes to validation, follow [verification controls](references/automation.md#verify-the-verifiers). Run a known-good case and a deliberate failure, check the reason and exit status, then repeat after the fix. Bind results to the actual build. Missing evidence stays BLOCKED. A later pass never erases the original failure.

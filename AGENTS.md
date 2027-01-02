@@ -18,6 +18,7 @@
 - 检查器入口在 `scripts/technology.cjs`，组合决策在 `scripts/inspector/engine.cjs`。
 - 首玩看 `references/play-direction.md`，动机与留存看 `references/player-motivation.md`。
 - 玩法系统看 `references/play-systems.md`，世界与视觉分层看 `references/production.md`。
+- 原型、资产迭代、难度和终点验证看 `references/playable-iteration.md`。
 - 自动回放和性能对照看 `references/automation.md`。
 - 引擎接入按需读 `references/unity6.md` 或 `references/three.md`。
 - Blender 取证看 `references/verification.md`，接触测量看 `references/contact.md`。
@@ -30,6 +31,7 @@
 
 `scripts/world.py` 按卡片声明核对专项证据，保留未声明这些字段的旧卡读取路径。
 technology 触发技术准入，contact_sha256 绑定接触方案，blind_play 绑定首玩预测。
+finish_route 只在声明的离线 HTML 卡上要求同轮轨迹、独立结果与 verified_suite 回执。
 recommend 用于筛选，adopt 的回执只证明技术条件，接入授权由项目方决定。
 样例数据用于复现工具行为。游戏验收绑定实际源码、构建和运行条件。
 
@@ -41,6 +43,7 @@ recommend 用于筛选，adopt 的回执只证明技术条件，接入授权由�
 
 ```sh
 python3 -B scripts/test_world_guards.py
+python3 -B scripts/test_finish_route.py
 python3 -B scripts/test_technology.py
 python3 -B scripts/test_first_play.py
 python3 -B scripts/test_retention.py

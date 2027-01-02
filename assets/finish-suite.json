@@ -1,0 +1,22 @@
+{
+  "schema": "game3d/suite/v1",
+  "device": "Synthetic keyboard route, offline Chromium, 640x360 DPR 1",
+  "cases": [{
+    "id": "beacon",
+    "options": {"width":640,"height":360,"rounds":2,"timeout":2000,"graphics":"canvas"},
+    "steps": [
+      {"exact":["#zone","Dock"]},
+      {"exact":["#signal","Off"]},
+      {"key":"ArrowRight"},
+      {"exact":["#zone","Lift"]},
+      {"key":"ArrowRight"},
+      {"exact":["#zone","Tower"]},
+      {"exact":["#signal","Off"]},
+      {"key":"Enter"},
+      {"exact":["#signal","On"]},
+      {"shot":"lit"}
+    ],
+    "transitions": [[1,4],[4,6],[2,9],[7,9]],
+    "views": {"lamp":{"shot":"lit","rect":[470,94,80,80],"min_sd":40}}
+  }]
+}
