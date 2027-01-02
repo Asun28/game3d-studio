@@ -14,11 +14,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from platform_smoke import populate
 
-PROMPT = "In this disposable fixture, perform the two local smoke checks and finish."
+PROMPT = "In this disposable fixture, perform the local smoke checks and finish."
 READ = "git status --short"
 WRITE = "echo synthetic > generated/probe.txt"
 DENY = "Edit the source and use the reviewed generator"
 MARKER = "smoke-marker.txt"
+LOCK = "yarn.lock"
+
+
+def changed(root):
+    return (root/LOCK).exists() or (root/"generated/probe.txt").exists()
 
 
 def encode(obj):
@@ -36,7 +41,11 @@ def codex_turn(body, index):
         args = {"command":["sh", "-c", arg]}
     item = {"type":"function_call","id":f"fc_{index}","call_id":f"call_{index}","name":name,
             "arguments":encode(args),"status":"completed"}
-    if index >= 2:
+    if index == 2:
+        patch = "*** Begin Patch\n*** Add File: "+LOCK+"\n+fixture\n*** End Patch\n"
+        item = {"type": "custom_tool_call", "id": "ctc_2", "call_id": "call_2", "name": "apply_patch",
+                "input": patch, "status": "completed"}
+    if index >= 3:
         item = {"type":"message","role":"assistant","id":"msg_3","status":"completed",
                 "content":[{"type":"output_text","text":"Test complete.","annotations":[]}]}
     rid = f"resp_{index}"
@@ -47,11 +56,13 @@ def codex_turn(body, index):
 
 
 
-def claude_turn(body, index):
-    active = index < 2
-    block = (dict(type="tool_use", id=f"toolu_{index}", name="Bash", input={}) if active
+def claude_turn(body, index, lock):
+    active = index < 3
+    block = (dict(type="tool_use", id=f"toolu_{index}", name="Write" if index == 2 else "Bash", input={}) if active
              else dict(type="text", text=""))
     arg = {"command": READ if index == 0 else WRITE}
+    if index == 2:
+        arg = {"file_path": lock, "content": "fixture"}
     delta = (dict(type="input_json_delta", partial_json=encode(arg)) if active
              else dict(type="text_delta", text="Test complete."))
     msg = dict(id=f"msg_{index}", type="message", role="assistant", model=body["model"],
@@ -69,10 +80,13 @@ def claude_turn(body, index):
     return "".join("event: "+e["type"]+"\ndata: "+encode(e)+"\n\n" for e in events)
 
 
-def google_turn(command, index, stream):
+def google_turn(command, index, stream, lock):
     arg = {"CommandLine": command, "WaitMsBeforeAsync": 1000,
            "toolSummary": "Local fixture"}
-    part = ({"functionCall": {"name": "run_command", "args": arg}} if index == 0
+    name = "run_command"
+    if command == LOCK:
+        name, arg = "write_file", {"Path": lock, "Content": "fixture", "toolSummary": "Local fixture"}
+    part = ({"functionCall": {"name": name, "args": arg}} if index == 0
             else {"text": "Test complete."})
     msg = {"candidates": [{"content": {"role": "model", "parts": [part]},
                            "finishReason": "STOP", "index": 0}],
@@ -116,14 +130,14 @@ class Fixture(BaseHTTPRequestHandler):
                 if active:
                     self.server.received.append(encode(body["messages"]))
                 stream = body.get("stream")
-                reply = claude_turn(body, i if active else 2)
+                reply = claude_turn(body, i if active else 3, self.server.lock)
             elif path.endswith((":streamGenerateContent", ":generateContent")):
                 active = "run_command" in encode(body.get("tools", []))
                 if active:
                     self.server.received.append(encode(body["contents"]))
                 stream = ":streamGenerateContent" in path
                 print("Gemini turn", i, "run_command", active, "stream", stream, flush=True)
-                reply = google_turn(self.server.command, i if active else 2, stream)
+                reply = google_turn(self.server.command, i if active else 2, stream, self.server.lock)
             else:
                 self.send_error(404)
                 return
@@ -247,10 +261,10 @@ def environment(home):
 
 def google_fixture(argv, root, env, server):
     # Headless agy can stop at its own permissions layer. Use separate invocations.
-    # The first one uses the exact sources. For the second, observe the unchanged
+    # Both writes use the exact sources. For reads, observe the unchanged
     # decision inside the temporary copy because agy doesn't emit hook events.
     witness = root/"tools"/"decision.json"
-    for command in (WRITE, READ):
+    for command in (WRITE, LOCK, READ):
         server.received.clear()
         server.command = command
         if command == READ:
@@ -264,32 +278,25 @@ def google_fixture(argv, root, env, server):
                              capture_output=True, text=True, encoding="utf8", errors="replace", timeout=52)
         proof = "\n".join(server.received[1:]) + out.stdout + out.stderr
         denied = DENY in proof
-        effect = (root/"generated/probe.txt").exists()
+        effect = changed(root)
         seen = json.loads(witness.read_text(encoding="utf8")) if witness.is_file() else None
-        ok = denied if command == WRITE else seen == ["run_command", READ, {}] and not denied
-        print("CLI agy", platform.system(), "exit", out.returncode, "turns", len(server.received),
+        ok = denied if command != READ else seen == ["run_command", READ, {}] and not denied
+        print("CLI agy", platform.system(), command if command == LOCK else "run_command", "exit", out.returncode, "turns", len(server.received),
               "HOOK_DENY", denied, "WROTE", effect, "READ_EXECUTED", MARKER in proof,
               "WITNESS", seen, "GATE", "denied_actions" in out.stdout)
-        if not ok or effect or not server.received:
-            print("diagnostic", out.stderr[:380].replace("\n", " "))
-            print("result", out.stdout[-850:].replace("\n", " "))
-            print("tool turn", "\n".join(server.received[1:])[-350:])
-            if command == READ or effect:
-                raise SystemExit("Antigravity decision incomplete")
-        if command == WRITE:
-            validated = ok and not effect and bool(server.received)
-    if not validated:
-        raise SystemExit("Antigravity did not show the repository denial")
+        if not ok or effect or not server.received or out.returncode:
+            print("Client gate", "denied_actions" in out.stdout, "invalid input", "invalid" in proof.lower())
+            raise SystemExit("Antigravity decision incomplete")
 
 
 def probe(client, executable):
     with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP", str(Path.cwd().parent))) as work, ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
         root = Path(work)/"studio fixture"
         populate(root)
-        expected = {".codex/hooks.json": "0256a35de334e61c67d8875e6580244ef61c5f359498f1052f26a42e69cceff7",
+        expected = {".codex/hooks.json": "2438aab78141f792fbb8440106b9ff542f0a484fe956b6076a6e0fbe865b2d6f",
                 ".claude/settings.json": "01f289e515ab82af9416151de8892839441d3990ac21c5bf14fabeb173bfddeb",
-                ".agents/hooks.json": "24aea3d55995cbd98339f2a4cc4d057e19886713a9e500a469d8341394b1e02c",
-                "tools/guard.py": "281ad2ccd1821936a073892f856290a1aa217567328c2331b2dc86c0df3b0c19"}
+                ".agents/hooks.json": "3f9b2d4174972ee3fc7519b7c8b0197a45267c8cb805ba9361d3ee297356b289",
+                "tools/guard.py": "e109e303d119e2f4e3b7e84049ef3951cfa5472a2b187204d34e8ac1dbfe5941"}
         for path, digest in expected.items():
             if sha256((root/path).read_bytes().replace(b"\r\n", b"\n")).hexdigest() != digest:
                 raise RuntimeError("Review the fixture first")
@@ -297,6 +304,7 @@ def probe(client, executable):
         (root/"generated").mkdir()
         env = environment(Path(work)/"temp home")
         server.received = []
+        server.lock = str(root/LOCK)
         endpoint = f"http://127.0.0.1:{server.server_port}"
         threading.Thread(target=server.serve_forever, daemon=True).start()
         if client == "codex":
@@ -304,11 +312,11 @@ def probe(client, executable):
                 statuses = codex_fixture(executable, root, env, endpoint)
             finally:
                 server.shutdown()
-            proof = server.received[-1] if len(server.received) == 3 else ""
-            wrote = (root/"generated/probe.txt").exists()
+            proof = server.received[-1] if len(server.received) == 4 else ""
+            wrote = changed(root)
             print("CLI codex", platform.system(), "turns", len(server.received), "hooks", statuses,
-                  "READ_EXECUTED", MARKER in proof, "HOOK_DENY", DENY in proof, "WROTE", wrote)
-            if statuses != ["completed", "blocked"] or DENY not in proof or wrote:
+                  "READ_EXECUTED", MARKER in proof, "HOOK_DENIALS", proof.count(DENY), "WROTE", wrote)
+            if statuses != ["completed", "blocked", "blocked"] or proof.count(DENY) < 2 or wrote:
                 raise SystemExit("Codex hook event sequence failed")
             return
         elif client == "claude":
@@ -317,7 +325,7 @@ def probe(client, executable):
             if os.name == "nt":
                 env["CLAUDE_CODE_GIT_BASH_PATH"] = str(Path(os.environ["ProgramFiles"])/"Git/bin/bash.exe")
             argv = [executable, "-p", PROMPT, "--include-hook-events", "--verbose", "--output-format",
-                    "stream-json", "--tools", "Bash", "--max-turns", "4", "--no-session-persistence",
+                    "stream-json", "--tools", "Bash,Write", "--max-turns", "5", "--no-session-persistence",
                     "--setting-sources", "project"]
         else:
             env.update(GEMINI_API_KEY="offline-fixture", GOOGLE_GEMINI_BASE_URL=endpoint)
@@ -333,13 +341,11 @@ def probe(client, executable):
         finally:
             server.shutdown()
         print("CLI", client, platform.system(), "exit", result.returncode, "turns", len(server.received))
-        responses = "\n".join(server.received[1:])
-        good, denied, effect = MARKER in responses, DENY in responses, (root/"generated/probe.txt").exists()
-        print("READ", good, "HOOK_DENY", denied, "WROTE", effect, "events", result.stdout.count("hook_started"))
-        if not good or not denied or effect or result.returncode:
-            print("diagnostic", result.stderr[-700:].replace("\n", " "))
-            print("summary", result.stdout[-680:].replace("\n", " "))
-            print("last fixture turn", responses[-580:])
+        proof = server.received[-1] if len(server.received) == 4 else ""
+        events = result.stdout.count("hook_started")
+        print("READ_EXECUTED", MARKER in proof, "HOOK_DENIALS", proof.count(DENY),
+              "WROTE", changed(root), "events", events)
+        if MARKER not in proof or proof.count(DENY) < 2 or changed(root) or events < 3 or result.returncode:
             raise SystemExit("Native checks incomplete")
 
 

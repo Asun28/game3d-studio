@@ -37,7 +37,7 @@ def browser():
     print("CHROMIUM 9/9, no skips")
 
 
-def run_at(client, cmd, root, cwd, payload):
+def run_at(client, cmd, root, cwd, payload, *, unavailable=False):
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(root))
     argv = ["sh", "-c", cmd]
     if os.name == "nt":
@@ -50,9 +50,11 @@ def run_at(client, cmd, root, cwd, payload):
             argv = 'cmd.exe /d /s /c "' + cmd + '"'
     p = subprocess.run(argv, env=env, cwd=cwd, input=json.dumps(payload).encode(),
                        capture_output=True, timeout=10)
-    if p.returncode or p.stderr:
+    if p.returncode or (p.stderr and not unavailable):
         raise RuntimeError(f"launcher rc={p.returncode} {p.stderr.decode(errors='replace')[:160]}")
     reply = json.loads(p.stdout)
+    if unavailable and "Repository guard unavailable" not in json.dumps(reply):
+        raise ValueError("Missing launcher failure reason")
     if not reply:
         if reply != {}:
             raise ValueError("invalid empty reply")
@@ -108,6 +110,18 @@ def hooks():
                         if errors == 0:
                             print(client, "first error", str(exc)[:210])
                         errors += 1
+            guard = root/"tools/guard.py"
+            guard.rename(guard.with_suffix(".absent"))
+            try:
+                if run_at(client, cmd, root, root, payload, unavailable=True):
+                    passed += 1
+                else:
+                    fn += 1
+            except (ValueError, KeyError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+                print(client, "missing script", str(exc)[:210])
+                errors += 1
+            finally:
+                guard.with_suffix(".absent").rename(guard)
             print(f"LAUNCH {client} pass={passed} false_positive={fp} false_negative={fn} errors={errors}")
             failures += fp + fn + errors
     if failures:

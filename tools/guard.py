@@ -34,13 +34,20 @@ def protected(path):
             or "generated" in parts)
 
 
+def joined(cwd, path):
+    """Keep a client drive root absolute even on a non-Windows test host."""
+    path = path.replace("\\", "/")
+    return path if re.match("[A-Za-z]:/", path) else posixpath.join(str(cwd).replace("\\", "/"), path)
+
+
 def target(path, cwd):
     if not isinstance(path, str) or not path.strip() or "\x00" in path:
         return UNKNOWN
-    if protected(path) or protected(posixpath.join(str(cwd).replace("\\", "/"), path)):
+    full = joined(cwd, path)
+    if protected(path) or protected(full):
         return WRITE
     # Resolve existing local aliases as an additional check. No file contents are read.
-    if protected(str((Path(cwd) / path).resolve())):
+    if not full.startswith("//") and protected(str(Path(full).resolve())):
         return WRITE
     return ""
 
@@ -55,7 +62,7 @@ def git_guard(args, cwd):
         if arg in skip and args:
             arg += args.pop(0)
         if arg.startswith("-C"):
-            cwd = Path(cwd) / arg[2:]
+            cwd = joined(cwd, arg[2:])
         hook_override |= "core.hookspath=" in arg.lower()
     if not args:
         return ""
@@ -117,11 +124,15 @@ def ps_operation(name, words, cwd):
     args, params, switches = [], {}, set()
     rest = iter(words)
     for word in rest:
-        flag = word.casefold()
+        flag, sep, inline = word.partition(":")
+        flag = flag.casefold()
         if flag in values:
-            params[flag] = next(rest, "")
+            value = inline if sep and inline else next(rest, "")
+            while value.endswith(",") and (more := next(rest, "")):
+                value += more
+            params[flag] = value
         elif flag.startswith("-"):
-            switches.add(flag)
+            switches.add(word.casefold())
         else:
             args.append(word)
     if switches & {"-?", "-whatif", "-whatif:$true"} and "-whatif:$false" not in switches:
@@ -139,14 +150,30 @@ def ps_operation(name, words, cwd):
             paths = [posixpath.join(p, params["-name"]) for p in paths or [""]]
     elif not paths:
         paths = args if name in {"remove-item", "clear-content"} else args[:1]
-    return WRITE if any(target(p, cwd) for p in paths) else ""
+    for path in paths:
+        # PowerShell accepts comma-separated paths. A quoted comma is part of a filename.
+        for part in re.findall(r"""(?:[^'",]|'[^']*'|"[^"]*")+""", path) if "," in path else [path]:
+            if target(part.strip("'\""), cwd):
+                return WRITE
+    return ""
 
 
-def literal_command(words, cwd, depth, windows=False, powershell=False):
+def literal_command(words, cwd, depth, dialect):
     while words:
         head = words.pop(0)
         name = head.replace("\\", "/").split("/")[-1].casefold().removesuffix(".exe")
-        if re.match(r"^[A-Za-z_]\w*=", head) or (windows and name == "call") or name in {
+        if dialect == "cmd" and name in {"call", "if", "start"}:
+            if name == "if":
+                if words and words[0].casefold() == "not":
+                    words.pop(0)
+                if words and words[0].casefold() == "exist":
+                    del words[:2]
+            if name == "start":
+                while words and (not words[0] or words[0].startswith("/")):
+                    if words.pop(0).casefold() == "/d" and words:
+                        cwd = joined(cwd, words.pop(0))
+            continue
+        if re.match(r"^[A-Za-z_]\w*=", head) or name in {
                 "command", "exec", "env", "sudo", "nohup", "builtin", "time", "then", "do", "if", "!"}:
             if name in {"command", "exec", "env", "sudo", "time"}:
                 while words and words[0].startswith("-"):
@@ -162,17 +189,18 @@ def literal_command(words, cwd, depth, windows=False, powershell=False):
         while words and words[0].startswith("-"):
             if words.pop(0) in {"-k", "-s", "--kill-after", "--signal"} and words:
                 words.pop(0)
-        return literal_command(words[1:], cwd, depth+1, windows, powershell) if depth < 5 else UNKNOWN
+        return literal_command(words[1:], cwd, depth+1, dialect) if depth < 5 else UNKNOWN
     if name in {"stop-process", "spps"} and words in (["--help"], ["/?"], ["--version"]):
         return ""
     name = PS_ALIASES.get(name, name)
-    if powershell or (windows and any(v.casefold() in {"-force", "-whatif", "-literalpath"} for v in words)):
-        name = {"cp": "copy-item", "mv": "move-item", "rm": "remove-item",
+    if dialect == "ps" or any(v.casefold() in {"-force", "-whatif", "-literalpath", "-recurse", "-verbose"} for v in words):
+        name = {"cp": "copy-item", "copy": "copy-item", "mv": "move-item", "rm": "remove-item",
+                "rd": "remove-item", "rmdir": "remove-item",
                 "del": "remove-item", "tee": "tee-object", "kill": "stop-process"}.get(name, name)
     if name in PS_WRITE or name == "stop-process":
         return ps_operation(name, words, cwd)
     if name in TERMINATE:
-        if words in (["--help"], ["/?"], ["--version"]):
+        if words in (["--help"], ["/?"], ["--version"], ["-?"]):
             return ""
         if name == "kill" and (words[:1] in (["-0"], ["-l"], ["-L"], ["--list"])
                                or words[:2] in (["-s", "0"], ["--signal", "0"])):
@@ -184,15 +212,15 @@ def literal_command(words, cwd, depth, windows=False, powershell=False):
                     (name not in {"pwsh", "powershell", "cmd"} and re.fullmatch("-[a-z]*c[a-z]*", option))):
                 if i+1 == len(words):
                     return UNKNOWN
-                ps = name in {"pwsh", "powershell"}
-                return shell(" ".join(words[i+1:]), cwd, depth+1, ps or name == "cmd", ps)
+                child = "ps" if name in {"pwsh", "powershell"} else "cmd" if name == "cmd" else "sh"
+                return shell(" ".join(words[i+1:]), cwd, depth+1, child)
     if name in {"eval", "invoke-expression", "iex"}:
         return shell(" ".join(words), cwd, depth+1)
     if name == "xargs":
         while words and words[0].startswith("-"):
             if words.pop(0) in {"-n", "-I", "-P", "-L"} and words:
                 words.pop(0)
-        return literal_command(words, cwd, depth+1, windows, powershell) if depth < 5 else UNKNOWN
+        return literal_command(words, cwd, depth+1, dialect) if depth < 5 else UNKNOWN
     if name == "apply_patch":
         return patch_guard("\n".join(words), cwd)
     dests = []
@@ -205,7 +233,11 @@ def literal_command(words, cwd, depth, windows=False, powershell=False):
                 dests = [opt.split("=", 1)[1]]
             elif opt.lower() in {"-t", "--target-directory", "-destination"}:
                 dests = words[i+1:i+2]
-    elif name in {"tee", "rm", "del", "unlink", "touch", "truncate", "mv", "move"}:
+    elif name in {"xcopy", "robocopy"}:
+        if any(w.casefold() in {"/l", "/?"} for w in words):
+            return ""
+        dests = [w for w in words if not w.startswith("/")][1:2]
+    elif name in {"tee", "rm", "rd", "rmdir", "del", "unlink", "touch", "truncate", "mv", "move"}:
         dests = words
     elif name in {"sed", "perl"} and any(re.match(r"^(-[a-zA-Z]*i|--in-place)", a) for a in words):
         dests = words
@@ -218,61 +250,71 @@ def literal_command(words, cwd, depth, windows=False, powershell=False):
 
 
 # Retain whether an operator or comment was quoted. Never interpolate input.
-_OPS = r"""[ \t\r]+|#[^\n]*|&>>?|>\||<>|>>?|<+|&&|\|\||[;&|()\n]"""
+_SEPS = r"""[ \t\r]+|&>>?|>\||<>|>>?|<+|&&|\|\||[;&|()\n]"""
+_OPS = r"""#[^\n]*|""" + _SEPS
 _TOKEN = re.compile(_OPS + r"""|(?:[^ \t\r\n"'\\;&|<>()]|\\.|'[^']*'|"(?:[^"\\]|\\.)*")+""")
 _WIN_TOKEN = re.compile(_OPS + r"""|(?:[^ \t\r\n"';&|<>()]|'[^']*'|"[^"]*")+""")
+_CMD_TOKEN = re.compile(_SEPS + r"""|(?:[^ \t\r\n";&|<>()]|"[^"]*")+""")
 _DOC = re.compile(r"""(?m)^([ \t]*cat[ \t]+[^\n]*?<<[ \t]*(['"])(\w+)\2[^\n]*)\n(?:.*\n)*?^\3[ \t]*$""")
 
 
-def lex(text, windows):
+def lex(text, dialect):
+    pattern = {"cmd": _CMD_TOKEN, "ps": _WIN_TOKEN, "sh": _TOKEN}[dialect]
     pos = 0
     while pos < len(text):
-        match = (_WIN_TOKEN if windows else _TOKEN).match(text, pos)
+        match = pattern.match(text, pos)
         if not match:
             raise ValueError("unbalanced quote")
         raw = match[0]
         pos = match.end()
-        if raw[0] in " \t\r#":
+        if raw[0] in " \t\r" or (raw[0] == "#" and dialect != "cmd"):
             continue
         if raw[0] in ";&|()<>\n":
             yield True, raw
+        elif dialect == "cmd":
+            yield False, raw.replace('"', "")
         else:
             lexer = shlex.shlex(raw, posix=True)
             lexer.whitespace_split = True
             lexer.commenters = ""
-            if windows:
+            if dialect == "ps":
                 lexer.escape = ""
             value = lexer.get_token()
             # A quoted string such as '-WhatIf' can be the content being written.
-            if raw != value and value.casefold() in {"-?", "-whatif", "-whatif:$true"}:
+            if raw != value and (value.casefold() in {"-?", "-whatif", "-whatif:$true"}
+                                 or (dialect == "ps" and "," in value)):
                 value = raw
             yield False, value
 
 
-def shell(command, cwd, depth=0, windows=False, powershell=False):
+def shell(command, cwd, depth=0, dialect="sh"):
     if depth > 5 or not isinstance(command, str) or not command.strip() or "\x00" in command:
         return UNKNOWN
     # Make newline a command separator without losing quoted message strings.
     text = command.replace("\r\n", "\n")
-    if windows:
+    if dialect == "sh":
+        if re.match(r"(?i)^\s*cmd(?:\.exe)?\s+/", text):
+            dialect = "cmd"
+        elif re.search(r"[A-Za-z]:\\|(?:^|\s)\.?\.?\\\w", text):
+            dialect = "ps"
+    if dialect == "ps":
         text = text.replace("\x60\n", "")
-    if not powershell:
+    elif dialect == "sh":
         text = text.replace("\\\n", "")
     if re.match(r"^\s*apply_patch\s+<<", text):
         first, end, tail = text.partition("*** End Patch")
         reason = patch_guard(first, cwd)
         if reason or not end:
             return reason or UNKNOWN
-        return shell(tail, cwd, depth+1, windows) if tail.strip() else ""
+        return shell(tail, cwd, depth+1, dialect) if tail.strip() else ""
     # Only a quoted cat delimiter is inert. Inspect redirections and following commands.
     if "<<" in text:
         text = _DOC.sub(r"\1", text)
-    windows = windows or bool(re.search(r"[A-Za-z]:\\|(?:^|\s)\.?\.?\\\w", text))
     words, stack = [], []
-    tokens = lex(text, windows)
+    tokens = lex(text, dialect)
     for operator, token in tokens:
         if operator and token[0] in ";&|()\n" and token not in {"&>", "&>>"}:
-            result = literal_command(words.copy(), cwd, depth, windows, powershell)
+            result = literal_command(words.copy(), cwd, depth, dialect)
             if result:
                 return result
             head = words[0].casefold() if words else ""
@@ -281,7 +323,8 @@ def shell(command, cwd, depth=0, windows=False, powershell=False):
             elif head in {"cd", "chdir", "set-location", "sl", "pushd", "push-location"} and len(words) > 1:
                 if head in {"pushd", "push-location"}:
                     stack.append(cwd)
-                cwd = Path(cwd) / words[-1]
+                path = next((w for w in words[1:] if not w.startswith("-") and w.casefold() != "/d"), "")
+                cwd = joined(cwd, path)
             words.clear()
         elif operator and token in {">", ">>", ">|", "&>", "&>>", "<>"}:
             result = target(next(tokens, (False, ""))[1], cwd)
@@ -289,7 +332,7 @@ def shell(command, cwd, depth=0, windows=False, powershell=False):
                 return result
         else:
             words.append(token)
-    return literal_command(words, cwd, depth, windows, powershell)
+    return literal_command(words, cwd, depth, dialect)
 
 
 def patch_guard(patch, cwd):
@@ -308,8 +351,11 @@ def decide(tool_name, tool_input, cwd="."):
     if name in TOOLS:
         command = tool_input.get("command", tool_input.get("CommandLine", tool_input.get("cmd")))
         try:
-            return shell(command, cwd, windows=name == "powershell" or sys.platform == "win32",
-                         powershell=name == "powershell")
+            workdir = tool_input.get("Cwd" if name == "run_command" else "workdir")
+            if isinstance(workdir, str) and workdir.strip() and "\x00" not in workdir:
+                cwd = joined(cwd, workdir)
+            ps = name == "powershell" or (sys.platform == "win32" and name != "bash")
+            return shell(command, cwd, dialect="ps" if ps else "sh")
         except (ValueError, RuntimeError, OSError):
             return UNKNOWN
     if name == "apply_patch":

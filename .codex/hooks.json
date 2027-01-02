@@ -8,7 +8,7 @@
             "type": "command",
             "onFailure": "block",
             "command": "python3 -I -B \"$(git rev-parse --show-toplevel)/tools/guard.py\" || printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Repository guard unavailable\"}}'",
-            "commandWindows": "py -3 -I -B \"$(git rev-parse --show-toplevel)/tools/guard.py\"; if ($LASTEXITCODE -ne 0) { Write-Output '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Repository guard unavailable\"}}'; exit 0 }",
+            "commandWindows": "$p = \"$(git rev-parse --show-toplevel)/tools/guard.py\"; if (Get-Command py -ErrorAction SilentlyContinue) { py -3 -I -B $p } else { python -I -B $p }; if (-not $?) { Write-Output '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Repository guard unavailable\"}}'; exit 0 }",
             "timeout": 8
           }
         ]
