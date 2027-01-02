@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I -B -c \"import runpy,pathlib; p=pathlib.Path.cwd(); root=next(d for d in (p,*p.parents) if (d/'.git').exists()); runpy.run_path(str(root/'tools/guard.py'),run_name='__main__')\" --antigravity",
+            "command": "python3 -I -B -c \"import runpy,pathlib; p=pathlib.Path.cwd(); root=next(d for d in (p,*p.parents) if (d/'.git').exists()); runpy.run_path(str(root/'tools/guard.py'),run_name='__main__')\" --antigravity || (command printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"Repository guard unavailable\"}' || (echo {\"decision\":\"deny\",\"reason\":\"Repository guard unavailable\"} && exit 0))",
             "timeout": 8
           }
         ]

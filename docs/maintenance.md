@@ -31,3 +31,18 @@ Hook 负责直接编辑、补丁、常规 Git 与写文件命令。复杂脚本�
 tools/cases.jsonl 每行依次记录样本名、期望拒绝与否、工具名、参数、客户端及模拟工作目录。tools/test_policy.py 读取配置匹配器并验证 JSON 结果。文档中的危险命令、正常查询与试运行应和实际写入、终止、绕过检查分开判断。测试数据本身不会作为命令运行。
 
 CI 入口为 `python3 -B tools/check.py`。本仓自测独立检查 Git 已登记和未忽略的新路径。需要合并限制时由仓库所有者另行配置。该检查没有发布、分支更新或授权能力。
+
+## 跨平台复测
+
+普通 CI 继续使用已安装的工具。需要验证客户端更新时，可在公开仓库手动运行 [Studio platform validation](../.github/workflows/studio-platform.yml)。
+它从官方分发渠道下载测试依赖，在一次性标准 Windows Server 2025 和 Ubuntu 24.04 运行器使用只读检出。客户端测试只向回环地址请求固定工具调用，使用临时目录和模拟凭据。
+
+- `python3 -B tools/platform_smoke.py hooks` 用系统 Shell 启动三个项目入口，核对中文和空格路径、子目录、正常与拒绝结果及脚本缺失。Windows 复测环境包含 Git Bash、PowerShell 7、cmd.exe、Git、python3 和 py。Codex 也支持没有 py 时使用 python。
+- `python3 -B tools/platform_smoke.py browser` 需要 Playwright 及其 Chromium。普通、-O、-OO 模式分别运行正常移动、画面冻结和控制台报错，跳过任一项都会失败。
+- [客户端测试](../tools/client_smoke.py)在空仓核对项目配置和脚本的摘要。更新这些文件后需复核内容，再更新测试中对应的 SHA-256。Codex 的项目与 Hook 信任记录仅写入一次性测试目录。实际克隆的信任状态由用户在客户端独立审阅。
+- 每个客户端检查一次读取、一次重定向到 generated 和一次直接编辑 yarn.lock。两种写入都要收到本仓拒绝原因，并检查磁盘。Codex 使用项目 Hook 完成事件，Claude Code 核对事件与实际读取标记。Antigravity 的两项写入使用原脚本，读取在临时副本记录返回值。
+- Hook 返回空对象表示交给客户端继续审批。日志中的 READ_EXECUTED 单独表示是否读到标记。客户端权限或沙箱仍可能阻止实际读取。
+
+Codex 和 Claude Code 的同步入口声明了 onFailure 为 block，依赖客户端版本支持。
+Antigravity 入口在脚本启动失败时输出明确拒绝。超时、客户端未加载 Hook 或没有可用的 Shell 仍需单独处理。
+这些测试覆盖指定 CLI 和运行器，不代表桌面应用、个人电脑或其他版本已加载项目配置。

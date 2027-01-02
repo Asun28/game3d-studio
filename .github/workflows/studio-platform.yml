@@ -1,0 +1,129 @@
+name: Studio platform validation
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 14
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Native Windows launchers
+        run: |
+          python --version
+          Get-Command python,python3,py,git,pwsh -ErrorAction SilentlyContinue | Select-Object Name,Source
+          python -B tools/platform_smoke.py hooks
+      - name: Chromium controls (nine required)
+        if: always()
+        run: |
+          python -m pip install --no-cache-dir --disable-pip-version-check playwright==1.55.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m playwright install chromium --no-shell
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tools/platform_smoke.py browser
+      - name: Windows policy regression
+        if: always()
+        run: python -B tools/check.py --policy-only
+
+  clients:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Resolve CLI packages in runner temp
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/cli" --no-audit --no-fund @openai/codex@0.180.0 @anthropic-ai/claude-code@2.1.358
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Codex local endpoint
+        shell: pwsh
+        run: |
+          $exe = if ($IsWindows) { 'codex.exe' } else { 'codex' }
+          $file = Get-ChildItem "$env:RUNNER_TEMP/cli/node_modules/@openai" -Filter $exe -Recurse -File | Sort-Object Length -Descending | Select-Object -First 1
+          if (!$file) { throw "Missing Codex" }
+          & $file.FullName --version
+          python3 -B tools/client_smoke.py codex $file.FullName
+      - name: Claude Code local endpoint
+        if: always()
+        shell: pwsh
+        run: |
+          $exe = if ($IsWindows) { 'claude.exe' } else { 'claude' }
+          $file = Get-ChildItem "$env:RUNNER_TEMP/cli/node_modules/@anthropic-ai" -Filter $exe -Recurse -File | Sort-Object Length -Descending | Select-Object -First 1
+          if (!$file) { throw "Missing Claude" }
+          & $file.FullName --version
+          python3 -B tools/client_smoke.py claude $file.FullName
+      - name: Antigravity local endpoint
+        if: always()
+        shell: pwsh
+        run: |
+          if ($IsWindows) {
+            $installer = "$env:RUNNER_TEMP/install.ps1"
+            Invoke-WebRequest -Uri 'https://antigravity.google/cli/install.ps1' -OutFile $installer -TimeoutSec 30
+            & $installer --skip-path --skip-aliases
+            $exe = 'agy.exe'
+          } else {
+            $installer = "$env:RUNNER_TEMP/install.sh"
+            Invoke-WebRequest -Uri 'https://antigravity.google/cli/install.sh' -OutFile $installer -TimeoutSec 30
+            bash $installer --dir "$env:RUNNER_TEMP/agy"
+            $exe = 'agy'
+          }
+          $file = Get-ChildItem "$HOME/AppData/Local/agy/bin","$env:RUNNER_TEMP/agy" -Filter $exe -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$file) { throw "Missing agy binary" }
+          & $file.FullName --version
+          python3 -B tools/client_smoke.py antigravity $file.FullName
+
+  strict:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Full suite with Chromium and Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)'; then
+            node_bin=$(find "$RUNNER_TOOL_CACHE/node" -path '*/22.*/x64/bin/node' -print -quit)
+            test -n "$node_bin"
+            export PATH="$(dirname "$node_bin"):$PATH"
+          fi
+          python3 -m venv "$RUNNER_TEMP/probes"
+          source "$RUNNER_TEMP/probes/bin/activate"
+          python -m pip install --no-cache-dir --disable-pip-version-check playwright==1.55.0
+          python -m playwright install chromium --no-shell
+          export GAME3D_CHROME=$(python -c 'from playwright.sync_api import sync_playwright; print(sync_playwright().start().chromium.executable_path)')
+          (
+            cd "$RUNNER_TEMP"
+            url=https://download.blender.org/release/Blender4.5
+            file=blender-4.5.3-linux-x64.tar.xz
+            curl -fsS --retry 2 -O "$url/blender-4.5.3.sha256"
+            curl -fsS --retry 2 -O "$url/$file"
+            grep -F "$file" blender-4.5.3.sha256 | sha256sum -c -
+            tar -xf "$file"
+          )
+          export GAME3D_BLENDER="$RUNNER_TEMP/blender-4.5.3-linux-x64/blender"
+          "$GAME3D_CHROME" --version
+          "$GAME3D_BLENDER" --version | head -1
+          python -B tools/platform_smoke.py hooks
+          python -B tools/check.py --strict

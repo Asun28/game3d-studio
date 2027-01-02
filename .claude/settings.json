@@ -6,6 +6,7 @@
         "hooks": [
           {
             "type": "command",
+            "onFailure": "block",
             "command": "python3 -I -B \"${CLAUDE_PROJECT_DIR}/tools/guard.py\" || printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Repository guard unavailable\"}}'",
             "timeout": 8
           }
