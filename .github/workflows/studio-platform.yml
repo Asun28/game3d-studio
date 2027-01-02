@@ -1,0 +1,45 @@
+name: Studio platform validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa/studio-platform-b48f3a21]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 14
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Native Windows launchers
+        run: |
+          python --version
+          Get-Command python,python3,py,git,pwsh -ErrorAction SilentlyContinue | Select-Object Name,Source
+          python -B tools/platform_smoke.py hooks
+      - name: Chromium controls (nine required)
+        if: always()
+        run: |
+          python -m pip install --no-cache-dir --disable-pip-version-check playwright==1.55.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m playwright install chromium --no-shell
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tools/platform_smoke.py browser
+      - name: Windows policy regression
+        if: always()
+        run: python -B tools/check.py --policy-only
+      - name: Resolve published CLI versions
+        if: always()
+        run: |
+          npm view @openai/codex version
+          npm view @anthropic-ai/claude-code version
+          $installer = Invoke-WebRequest -Uri 'https://antigravity.google/cli/install.ps1' -TimeoutSec 25
+          Write-Output "Antigravity Windows installer bytes $($installer.RawContentLength)"
+          ($installer.Content -split "`n") | Select-String 'https://|skip-path|VersionUrl|downloadURL|BinDir' | Select-Object -First 18
