@@ -12,7 +12,7 @@ Use only the checks that affect the current card. Leave unrelated engines and ol
 
 ## Blender measurement
 
-Use a fresh background process, a trusted self-contained baked copy and metric units. No bridge or add-on required. Adapt [the sample](../assets/contact-example.json) with the exact scene name and unique object names. Each interval uses inclusive integer frames, a positive project-specific limit in mm, a marker and optional support. Use a selector such as `{"object":"Rig","bone":"Thumb"}` for a pose bone. Supply `offset` as a three-number marker-local point. The default is the origin. Set `expected` as three coordinates in support-local Blender units, or world units without a support. Without this field the test only measures drift from the first pose. Use an independent `travel` transform only to add missing controller travel to the marker. Omit travel on already moving rigs. Use a separate rule per support, especially during handover.
+Use a fresh background process, a trusted self-contained baked copy and metric units. For very large coordinates, rebase a disposable scene copy near the origin and retain the source and export unchanged. No bridge or add-on required. Adapt [the sample](../assets/contact-example.json) with the exact scene name and unique object names. Each interval uses inclusive integer frames, a positive project-specific limit in mm, a marker and optional support. Use a selector such as `{"object":"Rig","bone":"Thumb"}` for a pose bone. Supply `offset` as a three-number marker-local point. The default is the origin. Set `expected` as three coordinates in support-local Blender units, or world units without a support. Without this field the test only measures drift from the first pose. Use an independent `travel` transform only to add missing controller travel to the marker. Omit travel on already moving rigs. Use a separate rule per support, especially during handover.
 
 ```sh
 blender -b --factory-startup --disable-autoexec scene-copy.blend --python-exit-code 17 -P "$S/contact_check.py" -- plan.json result.json
@@ -45,7 +45,7 @@ The following illustrates the matching raw trace. Replace both digest placeholde
 python3 "$S/contact_trace.py" --build game.html --plan plan.json --trace trace.json --out measured.json
 ```
 
-Exit 0 means covered samples meet the rule. Exit 1 means measured failure. Exit 2 means blocked or invalid evidence. Read all rows, including any confirmed failures in a partial run. Repeat on the same plan with a known bad case. A favourable screenshot, silent log or stationary animation cannot qualify a moving contact.
+Exit 0 means covered samples meet the rule. Exit 1 means measured failure. Exit 2 means blocked or invalid evidence. Read all rows, including any confirmed failures in a partial run. On separate test copies inject a one-frame slip and a constant bad grip beyond tolerance (each FAIL), then a gap beyond the sampling limit (BLOCKED). Verify the expected reason in each run. Restore the original trace and replay the frozen plan. A favourable screenshot, silent log or stationary animation cannot qualify a moving contact.
 
 ## Optional checkpoint
 

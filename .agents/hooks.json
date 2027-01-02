@@ -1,0 +1,16 @@
+{
+  "game3d-studio": {
+    "PreToolUse": [
+      {
+        "matcher": "^(run_command|edit_file|write_file|manage_task)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"import runpy,pathlib; p=pathlib.Path.cwd(); root=next(d for d in (p,*p.parents) if (d/'.git').exists()); runpy.run_path(str(root/'tools/guard.py'),run_name='__main__')\" --antigravity",
+            "timeout": 8
+          }
+        ]
+      }
+    ]
+  }
+}

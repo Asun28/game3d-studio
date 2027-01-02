@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch|Edit|Write|PowerShell)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$(git rev-parse --show-toplevel)/tools/guard.py\" || printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Repository guard unavailable\"}}'",
+            "commandWindows": "py -3 -I -B \"$(git rev-parse --show-toplevel)/tools/guard.py\"; if ($LASTEXITCODE -ne 0) { Write-Output '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Repository guard unavailable\"}}'; exit 0 }",
+            "timeout": 8
+          }
+        ]
+      }
+    ]
+  }
+}

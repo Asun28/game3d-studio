@@ -75,7 +75,7 @@ python3 "$S/verify.py" known-good.html --suite gameplay.json --against qa/refere
 python3 "$S/repeatability.py" qa/reference qa/control --max-noise-pct "$NOISE" --out qa/noise.json
 ```
 
-This check requires timed cases. It measures the largest absolute deviation of any round's P95 in either run from the reference median, as a percentage of that median. Also read the signed control median drift. A noisy result (1), invalid or failed control (2) or missing target blocks performance attribution. Preserve observed failures. Inspect contention, warmup, thermal state, driver and route progress. If the methodology changes, version the suite and rerun all sides. Never select a favourable round. Stability (0) only applies to those conditions. Device timing and functional checks remain separate.
+This check requires timed cases. It measures the largest absolute deviation of any round's P95 in either run from the reference median, as a percentage of that median. Also read the signed control median drift. A `NOISY` result (1), invalid or failed control (2) or missing target blocks performance attribution. Preserve observed failures. Inspect contention, warmup, thermal state, driver and route progress. If the methodology changes, version the suite and rerun all sides. Never select a favourable round. `STABLE` (0) only applies to those conditions. Device timing and functional checks remain separate.
 
 ## Unity and native players
 

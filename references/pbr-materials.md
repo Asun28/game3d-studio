@@ -8,7 +8,7 @@ For new dependencies, run the [technology check](technology.md#material-and-refl
 
 ## Build the surface
 
-Work in linear light. Check the export and runtime import. In [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#materials), decode base colour and emissive RGB as sRGB. Treat normals and masks as data. Read roughness from green and metallic from blue. If packing occlusion into red, bind it separately as occlusion. Check scalar multipliers, UV sets and any conversion to smoothness.
+Work in linear light. Check the export and runtime import. In [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#materials), decode base colour and emissive RGB as sRGB. Treat normals and masks as data. Read roughness from green and metallic from blue. In a packed ORM texture, bind red separately as occlusion. Check scalar multipliers, UV sets and any conversion to smoothness.
 
 | Technique | Decision and failure check |
 | --- | --- |
@@ -60,6 +60,6 @@ Use the [twelve passes](production.md#twelve-additive-passes) to isolate a chang
 
 Keep a native player screenshot next to any detail study. Label a higher-density re-render, its scale and any substituted backdrop. Check the same animation tick, actor transforms, camera matrix and exposure. When geometry or rendering optimisations also change, compare the original to the optimised build first, then change only the material treatment. Run timing without screenshots and record which renderer actually ran.
 
-For a mixed finish, protect any approved surface as a control. Keep its UVs, texture maps, shader factors and reflection probe together. Compare the visible region at play size and in a labelled detail render. Require zero changed pixels only for a deterministic, isolated control. Otherwise state a justified tolerance before measuring. Restart both timing orders after a build change and keep earlier samples separate.
+For a mixed finish, protect any approved surface as a control. Keep its UVs, texture maps, shader factors and reflection probe together. Compare native pixels at the same animation tick and show a separately labelled detail view. Require zero changed pixels only for a deterministic, isolated control. Otherwise state a justified tolerance before measuring. On the final build, run both comparison orders (A/B and B/A). Report each order and the combined result. Restart both after a build change and keep earlier samples separate.
 
 Test the actual fallback too. Time the same route separately on target hardware. Compare frame-time tails, GPU passes where available, memory and loading against budget. Keep only demonstrated gains within scope. Revert regressions, retain the first failure and retest. Record approximations and missing evidence explicitly.

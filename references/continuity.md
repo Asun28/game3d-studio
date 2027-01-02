@@ -34,7 +34,8 @@ Run the real check first. Capture a small immutable UTF-8 JSON result under `gam
 
 ```sh
 python3 "$S/world.py" next
-python3 "$S/world.py" save --source src01 --build win01 --note "Pier loop passes. Connect the lift using travel scenes." --proof game3d/evidence/boot.json --passed BOOT
+# Set REV from a fresh, reviewed next output for this operation.
+python3 "$S/world.py" save --expect-revision "$REV" --source src01 --build win01 --note "Pier loop passes. Connect the lift using travel scenes." --proof game3d/evidence/boot.json --passed BOOT
 python3 "$S/world.py" next --source src01
 ```
 
@@ -48,8 +49,10 @@ Use actual source and build identifiers. A source ID identifies the gameplay rev
 - Include a short `--note` with changes, remaining risk, how to run, rollback point and the next concrete move. Update after a tested batch, before switching contexts and on interruption. Save without `--passed` to preserve unfinished work. Check exit status and run `next` again. Preserve the last working build and version the checkpoint with the project.
 
 ```sh
-python3 "$S/world.py" save --source src02 --build win02 --proof game3d/evidence/lift.json --passed area:pier go:pier:ridge area:ridge --note "Replay lift test. Next connect town. Fallback win01."
-python3 "$S/world.py" save --source src03 --build unbuilt --block go:ridge:town "Missing target module. Restore the pinned toolchain." --note "Travel code staged. Rebuild and test town arrival. Fallback win02."
+# Set REV from a fresh, reviewed next output for this operation.
+python3 "$S/world.py" save --expect-revision "$REV" --source src02 --build win02 --proof game3d/evidence/lift.json --passed area:pier go:pier:ridge area:ridge --note "Replay lift test. Next connect town. Fallback win01."
+# Set REV from a fresh, reviewed next output for this operation.
+python3 "$S/world.py" save --expect-revision "$REV" --source src03 --build unbuilt --block go:ridge:town "Missing target module. Restore the pinned toolchain." --note "Travel code staged. Rebuild and test town arrival. Fallback win02."
 ```
 
 Use `python3 "$S/world.py" --root "/path/to/game" next` from another directory. If Python is unavailable, record the same fields and perform the checks manually. Preserve existing machine-written receipts and reconcile pending results when tooling returns.
@@ -78,6 +81,6 @@ Use `art_review` for the matching player or asset review. Keep its packet and pr
 
 ## Bind an independent first play
 
-For a specific first-play requirement, add `"blind_play": true` to that custom card in the plan. For a specified audience also set `"blind_kind": "human"` or `"blind_kind": "ai"`. Omitting it accepts either kind for that observation. Never count AI evidence towards required human play. Prefer a dedicated card for each required trial. Keep one receipt per proof. Existing plans without the flag retain their original behaviour. An affected flagged card needs fresh evidence when the source or build changes. A flagged early phase will therefore need a fresh participant on every candidate. Apply it at the intended decision point only. Use normal cards for informed replays.
+For a specific first-play requirement, add `"blind_play": true` to that custom card in the plan. For a specified audience also set `"blind_kind": "human"` or `"blind_kind": "ai"`. Omitting it accepts either kind for that observation. Never count AI evidence towards required human play. Use a dedicated card for each required trial. Keep one receipt per proof. Existing plans without the flag retain their original behaviour. An affected flagged card needs fresh evidence when the source or build changes. A flagged early phase will therefore need a fresh participant on every candidate. Apply it at the intended decision point only. Use normal cards for informed replays.
 
 Follow [play direction](play-direction.md) and add a top-level link to the compact proof, for example `"blind_play":{"path":"quality/first01/receipt.json","sha256":"…"}`. Use the exact receipt digest printed by the check. Match design field `card` to the plan card ID and copy `prediction` exactly into its `check` before play. Give each participant a distinct stable pseudonym within the project. For required trials the checkpoint keeps accepted pseudonyms and trial IDs even across reopens. Use `next` to inspect an existing result. A new acceptance after reopening needs a new participant and trial. Maintain a private roster for missed or unrecorded attempts too. Keep the checkpoint private or use non-identifying aliases. Preserve the original packet, design, response and decision beside the receipt in authorised private storage. Validate the pre-play digest against the original log. Re-run `world.py next` after saving. The tracker verifies the linked receipt, recalculates its status, checks the build and source, and reopens the check on changed evidence. For missed, blocked or incomplete trials, retain the failure and use the existing reopen or block workflow. Keep the overall decision and any human approval separate.

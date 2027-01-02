@@ -8,7 +8,7 @@ Use the project's authorised stack. Keep the existing implementation as a contro
 2. Run the command for each alternative, then their intended combination. Use a separate profile per group. Use the exact selection again in `--select` so a stale profile cannot silently omit a candidate. Keep unrelated tools, authoring pipelines and alternative engines in separate profiles. Use only trusted local input. No project writes for advice.
 3. Read the combined decision, project issues and candidate reasons. Record the source date, binding, proposed benefit versus actual delta, budget, limits, rollback and next experiment in the existing handoff or reply. Never recommend a blocked combination as usable. Keep a compatible pilot separate from an adoption recommendation.
 
-Example for a web project already pinned to Three.js, with assumed demo constraints. Replace all settings with verified project values. With stdin, use a new profile and selection per run.
+This example illustrates a compatibility conflict for a web project pinned to Three.js. The `terrain,vfx` pair is a diagnostic example. For an actual recommendation, replace all settings and IDs with verified project values. With stdin, use a new profile and selection per run.
 
 ```sh
 printf '%s' '{"format":"npm","platform":"web","target":"test-device","offline":true,"commercial":true,"selected":["terrain","vfx"]}' |

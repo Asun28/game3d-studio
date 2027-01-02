@@ -1,0 +1,294 @@
+"""Repository pre-tool filter. Inspect literal operations without executing their input."""
+import json
+import posixpath
+import re
+import shlex
+import sys
+from pathlib import Path
+
+LOCKS = frozenset({"package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml",
+                   "yarn.lock", "bun.lock", "bun.lockb", "packages-lock.json",
+                   "cargo.lock", "poetry.lock", "pipfile.lock", "uv.lock", "composer.lock"})
+WRITE = "Edit the source and use the reviewed generator for lock files or generated output."
+GIT = "Use normal verification and a fast-forward push. Reconcile branch divergence first."
+STOP = "Use the task owner's child-process handle, not a raw process termination command."
+UNKNOWN = "Cannot classify this operation. Use a direct, explicit command or edit."
+SHELL = {"bash", "sh", "zsh", "dash", "ksh", "pwsh", "powershell", "cmd"}
+TERMINATE = {"kill", "killall", "pkill", "taskkill", "stop-process", "tskill",
+             "killall5", "xkill", "skill", "spps", "pskill"}
+TOOLS = {"bash", "powershell", "exec_command", "run_command", "shell"}
+EDITS = {"write", "edit", "multiedit", "edit_file", "write_file", "notebookedit"}
+HEADER = re.compile(r"^\*\*\* (?:Add File|Delete File|Update File|Move to): (.+)$", re.M)
+
+
+def protected(path):
+    """Match complete path segments, including paths supplied by Windows clients."""
+    norm = posixpath.normpath(path.replace("\\", "/").strip().casefold())
+    parts = norm.split("/")
+    return (parts[-1] in LOCKS or parts[-2:] == ["game3d", "lock.json"]
+            or "generated" in parts)
+
+
+def target(path, cwd):
+    if not isinstance(path, str) or not path.strip() or "\x00" in path:
+        return UNKNOWN
+    if protected(path) or protected(posixpath.join(str(cwd).replace("\\", "/"), path)):
+        return WRITE
+    # Resolve existing local aliases as an additional check. No file contents are read.
+    if protected(str((Path(cwd) / path).resolve())):
+        return WRITE
+    return ""
+
+
+def git_guard(args, cwd):
+    # Identify the subcommand before interpreting short options. Push -n is a dry run.
+    skip = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env",
+            "--super-prefix", "--exec-path"}
+    hook_override = False
+    while args and args[0].startswith("-"):
+        arg = args.pop(0)
+        if arg in skip and args:
+            arg += args.pop(0)
+        if arg.startswith("-C"):
+            cwd = Path(cwd) / arg[2:]
+        hook_override |= "core.hookspath=" in arg.lower()
+    if not args:
+        return ""
+    sub, *opts = args
+    if sub in {"rm", "mv"}:
+        switches = opts[:opts.index("--")] if "--" in opts else opts
+        if ("--dry-run" in switches or (sub == "rm" and "--cached" in switches)
+                or any(re.fullmatch("-[fqkrv]*n[fqkrv]*", v) for v in switches)):
+            return ""
+        return WRITE if any(target(v, cwd) for v in opts if not v.startswith("-")) else ""
+    if sub not in {"push", "commit", "merge", "rebase", "am", "cherry-pick", "tag"}:
+        return ""
+    if hook_override:
+        return GIT
+    takes_value = {"--message", "--file", "--author", "--date", "--trailer",
+                   "--reuse-message", "--reedit-message", "--fixup",
+                   "--strategy", "--strategy-option", "--push-option", "--receive-pack",
+                   "--repo", "--exec", "--upload-pack", "--config", "--cleanup"}
+    if sub == "commit":
+        takes_value.add("--squash")
+    values = "mFCct" if sub == "commit" else "o" if sub == "push" else "m"
+    flags, force, dry_run = True, False, False
+    while opts:
+        arg = opts.pop(0)
+        if flags and arg == "--":
+            flags = False
+        elif flags and arg in takes_value:
+            if opts:
+                opts.pop(0)
+        elif flags and arg.startswith("--"):
+            flag = arg.split("=", 1)[0]
+            if re.fullmatch("--no-ver(i(f(y)?)?)?", flag):
+                return GIT
+            if sub == "push":
+                if flag in {"--dry-run", "--no-dry-run"}:
+                    dry_run = flag == "--dry-run"
+                force |= flag in {"--force", "--force-with-lease", "--mirror"}
+        elif flags and arg.startswith("-"):
+            for i, ch in enumerate(arg[1:], 1):
+                if ch in values:
+                    if i == len(arg)-1 and opts:
+                        opts.pop(0)
+                    break
+                if ch == "n" and sub == "commit":
+                    return GIT
+                if sub == "push":
+                    force |= ch == "f"
+                    dry_run |= ch == "n"
+        elif sub == "push" and arg.startswith("+"):
+            force = True
+    return GIT if force and not dry_run else ""
+
+
+def literal_command(words, cwd, depth):
+    while words:
+        head = words.pop(0)
+        name = head.replace("\\", "/").split("/")[-1].casefold().removesuffix(".exe")
+        if re.match(r"^[A-Za-z_]\w*=", head) or name in {
+                "command", "exec", "env", "sudo", "nohup", "builtin", "time", "then", "do", "if", "!"}:
+            if name in {"command", "exec", "env", "sudo", "time"}:
+                while words and words[0].startswith("-"):
+                    if words.pop(0) in {"-u", "-g", "-C", "--user", "--group"} and words:
+                        words.pop(0)
+            continue
+        break
+    else:
+        return ""
+    if name == "git":
+        return git_guard(words, cwd)
+    if name in {"timeout", "gtimeout"}:
+        while words and words[0].startswith("-"):
+            if words.pop(0) in {"-k", "-s", "--kill-after", "--signal"} and words:
+                words.pop(0)
+        return literal_command(words[1:], cwd, depth+1) if depth < 5 else UNKNOWN
+    if name in TERMINATE:
+        if words in (["--help"], ["/?"], ["--version"]):
+            return ""
+        if name == "kill" and (words[:1] in (["-0"], ["-l"], ["-L"], ["--list"])
+                               or words[:2] in (["-s", "0"], ["--signal", "0"])):
+            return ""
+        return STOP
+    if name in SHELL:
+        for i, option in enumerate(words):
+            if (option.casefold() in {"/c", "/k", "-command", "-c"} or
+                    re.fullmatch("-[a-z]*c[a-z]*", option)):
+                if i+1 == len(words):
+                    return UNKNOWN
+                return shell(" ".join(words[i+1:]), cwd, depth+1, name in {"pwsh", "powershell", "cmd"})
+    if name in {"eval", "invoke-expression", "iex"}:
+        return shell(" ".join(words), cwd, depth+1)
+    if name == "xargs":
+        while words and words[0].startswith("-"):
+            if words.pop(0) in {"-n", "-I", "-P", "-L"} and words:
+                words.pop(0)
+        return literal_command(words, cwd, depth+1) if depth < 5 else UNKNOWN
+    if name == "apply_patch":
+        return patch_guard("\n".join(words), cwd)
+    dests = []
+    if name in {"cp", "copy", "copy-item", "install", "ln", "scp"}:
+        dests = words[-1:]
+        for i, opt in enumerate(words):
+            if opt.startswith("--target-directory="):
+                dests = [opt.split("=", 1)[1]]
+            elif opt.lower() in {"-t", "--target-directory", "-destination"}:
+                dests = words[i+1:i+2]
+    elif name in {"set-content", "add-content", "out-file", "sc", "ac"}:
+        dests = words[:1]
+        for i, opt in enumerate(words):
+            if opt.casefold() in {"-path", "-literalpath", "-filepath"}:
+                dests = words[i+1:i+2]
+                break
+    elif name in {"tee", "rm", "del", "unlink", "touch", "truncate", "mv", "move",
+                  "move-item", "rename-item", "remove-item", "new-item", "clear-content", "ri"}:
+        dests = words
+    elif name in {"sed", "perl"} and any(re.match(r"^(-[a-zA-Z]*i|--in-place)", a) for a in words):
+        dests = words
+    elif name == "dd":
+        dests = [a[3:] for a in words if a.startswith("of=")]
+    for value in dests:
+        if value and not value.startswith("-") and target(value, cwd):
+            return WRITE
+    return ""
+
+
+# Retain whether an operator or comment was quoted. Never interpolate input.
+_TOKEN = re.compile(
+    r"""[ \t\r]+|#[^\n]*|&>>?|>\||<>|>>?|<+|&&|\|\||[;&|()\n]"""
+    r"""|(?:[^ \t\r\n"'\\;&|<>()]|\\.|'[^']*'|"(?:[^"\\]|\\.)*")+""")
+_DOC = re.compile(r"""(?m)^([ \t]*cat[ \t]+[^\n]*?<<[ \t]*(['"])(\w+)\2[^\n]*)\n(?:.*\n)*?^\3[ \t]*$""")
+
+
+def lex(text, windows):
+    pos = 0
+    while pos < len(text):
+        match = _TOKEN.match(text, pos)
+        if not match:
+            raise ValueError("unbalanced quote")
+        raw = match[0]
+        pos = match.end()
+        if raw[0] in " \t\r#":
+            continue
+        if raw[0] in ";&|()<>\n":
+            yield True, raw
+        else:
+            lexer = shlex.shlex(raw, posix=True)
+            lexer.whitespace_split = True
+            lexer.commenters = ""
+            if windows:
+                lexer.escape = ""
+            yield False, lexer.get_token()
+
+
+def shell(command, cwd, depth=0, windows=False):
+    if depth > 5 or not isinstance(command, str) or not command.strip() or "\x00" in command:
+        return UNKNOWN
+    # Make newline a command separator without losing quoted message strings.
+    text = command.replace("\\\n", "").replace("\r\n", "\n")
+    if re.match(r"^\s*apply_patch\s+<<", text):
+        first, end, tail = text.partition("*** End Patch")
+        reason = patch_guard(first, cwd)
+        if reason or not end:
+            return reason or UNKNOWN
+        return shell(tail, cwd, depth+1, windows) if tail.strip() else ""
+    # Only a quoted cat delimiter is inert. Inspect redirections and following commands.
+    if "<<" in text:
+        text = _DOC.sub(r"\1", text)
+    windows = windows or bool(re.search(r"[A-Za-z]:\\|(?:^|\s)\.?\.?\\\w", text))
+    words = []
+    tokens = lex(text, windows)
+    for operator, token in tokens:
+        if operator and token[0] in ";&|()\n" and token not in {"&>", "&>>"}:
+            result = literal_command(words.copy(), cwd, depth)
+            if result:
+                return result
+            if words[:1] == ["cd"] and len(words) > 1:
+                cwd = Path(cwd) / words[-1]
+            words.clear()
+        elif operator and token in {">", ">>", ">|", "&>", "&>>", "<>"}:
+            result = target(next(tokens, (False, ""))[1], cwd)
+            if result:
+                return result
+        else:
+            words.append(token)
+    return literal_command(words, cwd, depth)
+
+
+def patch_guard(patch, cwd):
+    if not isinstance(patch, str):
+        return UNKNOWN
+    names = HEADER.findall(patch)
+    if not names:
+        return UNKNOWN
+    return next((reason for p in names if (reason := target(p.strip(), cwd))), "")
+
+
+def decide(tool_name, tool_input, cwd="."):
+    if not isinstance(tool_name, str) or not isinstance(tool_input, dict):
+        return UNKNOWN
+    name = tool_name.casefold()
+    if name in TOOLS:
+        command = tool_input.get("command", tool_input.get("CommandLine", tool_input.get("cmd")))
+        try:
+            return shell(command, cwd, windows=name == "powershell" or sys.platform == "win32")
+        except (ValueError, RuntimeError, OSError):
+            return UNKNOWN
+    if name == "apply_patch":
+        return patch_guard(tool_input.get("command", tool_input.get("patch", tool_input.get("input"))), cwd)
+    if name in EDITS:
+        fields = ("file_path", "Path", "path", "notebook_path")
+        return target(next((tool_input[k] for k in fields if k in tool_input), None), cwd)
+    if name == "manage_task" and tool_input.get("Action") == "kill":
+        return STOP
+    return ""
+
+
+def main():
+    google = "--antigravity" in sys.argv
+    reason = UNKNOWN
+    try:
+        data = sys.stdin.buffer.read(2_000_001)
+        if len(data) <= 2_000_000:
+            event = json.loads(data)
+            if google:
+                call = event["toolCall"]
+                tool, args = call["name"], call["args"]
+            else:
+                tool, args = event["tool_name"], event["tool_input"]
+            reason = decide(tool, args, event.get("cwd", "."))
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError, AttributeError):
+        pass
+    # Abstain on a safe event. Never grant permission or echo the command.
+    result = {}
+    if reason:
+        result = ({"decision": "deny", "reason": reason} if google else
+                  {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                    "permissionDecision": "deny", "permissionDecisionReason": reason}})
+    print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    main()

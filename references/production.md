@@ -34,11 +34,11 @@ Start with supplied data and the existing renderer. Check actual installed versi
 
 For any suspected plastic finish, flat lighting or implausible reflection, use the [material and reflection guide](pbr-materials.md) before post-processing. Record the surface, physical cause, map or lighting change, matched views and performance cost. Keep this within the existing passes.
 
-Start at 00 with everything optional disabled. Save each next frame with one added group, keeping the same lens, transform, crop, scene time, seed and inputs. Declare dependent passes. A manual difference and an actual toggle are distinct. Use N/A where an effect is irrelevant. For each stage record its change, screenshot, incremental cost when measurable, visual fault, decision and next check.
+Start at 00 with everything optional disabled. Save each next frame with one added group, keeping the same lens, transform, crop, scene time, seed and inputs. Provide independent toggles where possible and declare dependent passes. A manual difference and an actual toggle are distinct. Use the [pass states and delivery checks](visual-delivery.md#compare-the-result). For each stage record its change, screenshot, incremental cost when measurable, visual fault, decision and next check.
 
 1. Procedural variation. Use metre-scale broad undulations, local weathering and microdetail. Check distant shimmer.
 2. Normals and relief. Check tangent orientation, seams, slanted viewing angles, silhouettes and object contact.
-3. Roughness. Prefer approved 4K–8K scan sources for hero surfaces. Follow runoff, abrasion, wear and puddle edges.
+3. PBR surfaces. Choose licensed maps by viewing distance and target budget. Consider approved 4K–8K scans for hero assets. Record source resolution, runtime fallback and colour space. Follow runoff, abrasion, wear and puddle edges in roughness. Check metalness in the intended regions.
 4. Contact occlusion. Inspect feet, tyres, furniture and foundations for floating, halos and crushed dark tones.
 5. Environment lighting. Match sun, sky, interior bounce and window brightness.
 6. Soft shadows. Inspect the penumbra at contact and at increasing distance, including animated shadows.
@@ -46,7 +46,7 @@ Start at 00 with everything optional disabled. Save each next frame with one add
 8. Dynamic water. Check impacts, propagation scale, bank masks, reflected objects and rain occlusion. Regenerate depth and object IDs from the exact final camera.
 9. Particles. Verify emission, wind, gravity, lifetime, transparent sorting and collision. Decouple random streams for unrelated effects.
 10. Volumetric light. Verify obstruction, depth falloff, noise and contrast. Identify approximations.
-11. Motion and camera. For third-person shots try a 35 mm lens on a 36 mm sensor with light damping. Check clipping, camera lag, blur direction, shutter and reduced motion. Keep UI sharp.
+11. Motion and camera. Match the game's projection and follow behaviour. Isolate subject motion with a fixed view. For a third-person study, a 35 mm lens on a 36 mm sensor with light damping is one option. Check clipping, camera lag, blur direction, shutter and reduced motion. Keep UI sharp.
 12. Colour. Keep linear intermediates, fixed exposure and a documented display transform. Check shadow detail, highlights and legibility.
 
 ## Reusable art direction and scene comparisons

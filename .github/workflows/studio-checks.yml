@@ -1,0 +1,29 @@
+name: Studio repository checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Use a preinstalled Node.js 22 or later
+        shell: bash
+        run: |
+          if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)'; then
+            node_bin=$(find "$RUNNER_TOOL_CACHE/node" -path '*/22.*/x64/bin/node' -print -quit)
+            test -n "$node_bin"
+            dirname "$node_bin" >> "$GITHUB_PATH"
+          fi
+      - name: Check routing, hooks, static rules and game tooling
+        run: python3 -B tools/check.py
