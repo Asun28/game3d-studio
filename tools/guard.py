@@ -150,9 +150,10 @@ def ps_operation(name, words, cwd):
             paths = [posixpath.join(p, params["-name"]) for p in paths or [""]]
     elif not paths:
         paths = args if name in {"remove-item", "clear-content"} else args[:1]
+    # PowerShell accepts comma-separated paths. A quoted comma is part of a filename.
     for path in paths:
-        # PowerShell accepts comma-separated paths. A quoted comma is part of a filename.
-        for part in re.findall(r"""(?:[^'",]|'[^']*'|"[^"]*")+""", path) if "," in path else [path]:
+        parts = re.findall(r"""(?:[^'",]|'[^']*'|"[^"]*")+""", path) if "," in path else [path]
+        for part in parts:
             if target(part.strip("'\""), cwd):
                 return WRITE
     return ""
@@ -192,8 +193,15 @@ def literal_command(words, cwd, depth, dialect):
         return literal_command(words[1:], cwd, depth+1, dialect) if depth < 5 else UNKNOWN
     if name in {"stop-process", "spps"} and words in (["--help"], ["/?"], ["--version"]):
         return ""
+    if name == "kill" and (words[:1] in (["-0"], ["-l"], ["-L"], ["--list"])
+                           or words[:2] in (["-s", "0"], ["--signal", "0"])):
+        return ""
     name = PS_ALIASES.get(name, name)
-    if dialect == "ps" or any(v.casefold() in {"-force", "-whatif", "-literalpath", "-recurse", "-verbose"} for v in words):
+    # Codex may label Windows PowerShell actions as Bash. Keep Git Bash escapes
+    # intact and only infer these aliases when a PowerShell switch is present.
+    ps_flags = {"-force", "-whatif", "-whatif:$true", "-literalpath", "-verbose", "-recurse", "-destination"}
+    if dialect == "ps" or (sys.platform == "win32" and dialect == "sh" and "--" not in words
+                           and any(v.casefold() in ps_flags for v in words)):
         name = {"cp": "copy-item", "copy": "copy-item", "mv": "move-item", "rm": "remove-item",
                 "rd": "remove-item", "rmdir": "remove-item",
                 "del": "remove-item", "tee": "tee-object", "kill": "stop-process"}.get(name, name)
@@ -201,9 +209,6 @@ def literal_command(words, cwd, depth, dialect):
         return ps_operation(name, words, cwd)
     if name in TERMINATE:
         if words in (["--help"], ["/?"], ["--version"], ["-?"]):
-            return ""
-        if name == "kill" and (words[:1] in (["-0"], ["-l"], ["-L"], ["--list"])
-                               or words[:2] in (["-s", "0"], ["--signal", "0"])):
             return ""
         return STOP
     if name in SHELL:
@@ -295,7 +300,8 @@ def shell(command, cwd, depth=0, dialect="sh"):
     if dialect == "sh":
         if re.match(r"(?i)^\s*cmd(?:\.exe)?\s+/", text):
             dialect = "cmd"
-        elif re.search(r"[A-Za-z]:\\|(?:^|\s)\.?\.?\\\w", text):
+        elif (re.search(r"[A-Za-z]:\\|(?:^|\s)\.?\.?\\\w", text)
+              or (sys.platform == "win32" and re.search(r"""(?:^|[\s"'=])[\w.-]+\\\w|\x60\n""", text))):
             dialect = "ps"
     if dialect == "ps":
         text = text.replace("\x60\n", "")
