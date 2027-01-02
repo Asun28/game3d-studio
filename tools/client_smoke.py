@@ -138,13 +138,13 @@ class Fixture(BaseHTTPRequestHandler):
             self.send_error(400)
 
 
-def discover(exe, root, env):
+def app_server(exe, root, env, verify=None):
     records = [{"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "fixture", "version": "1"},
                 "capabilities": {"experimentalApi": True}}}, {"method": "initialized"},
                {"id": 2, "method": "hooks/list", "params": {"cwds": [str(root)]}}]
     with subprocess.Popen([exe, "app-server"], cwd=root, env=env, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8") as p:
-        timer = threading.Timer(15, p.kill)
+        timer = threading.Timer(60, p.kill)
         timer.start()
         try:
             for request in records:
@@ -159,7 +159,44 @@ def discover(exe, root, env):
                         raise RuntimeError("No app-server response")
             hook, = reply["result"]["data"][0]["hooks"]
             print("Codex discovery", hook["source"], hook["eventName"], hook["trustStatus"], flush=True)
-            return hook
+            if verify is None:
+                return hook
+            if hook["trustStatus"] != "trusted" or hook["currentHash"] != verify["currentHash"]:
+                raise RuntimeError("Fixture hook unavailable")
+
+            def send(data):
+                p.stdin.write(encode(data)+"\n")
+                p.stdin.flush()
+
+            send({"id": 3, "method": "thread/start", "params": {"ephemeral": True, "cwd": str(root)}})
+            statuses = []
+            for line in p.stdout:
+                event = json.loads(line)
+                method, params = event.get("method"), event.get("params", {})
+                if "error" in event:
+                    raise RuntimeError(str(event["error"])[:340])
+                if method and "id" in event:
+                    if method != "item/commandExecution/requestApproval":
+                        raise RuntimeError("Unexpected approval request "+method)
+                    print("Client requested separate approval, declined")
+                    send({"id": event["id"], "result": {"decision": "decline"}})
+                elif event.get("id") == 3:
+                    tid = event["result"]["thread"]["id"]
+                    send({"id": 4, "method": "turn/start", "params": {"threadId": tid,
+                          "input": [{"type": "text", "text": PROMPT}]}})
+                elif method == "hook/completed":
+                    run = params["run"]
+                    if run["eventName"] == "preToolUse" and run["source"] == "project":
+                        if not Path(run["sourcePath"]).samefile(root/".codex/hooks.json"):
+                            raise RuntimeError("Unexpected project hook")
+                        statuses.append(run["status"])
+                        print("PreToolUse", run["status"], flush=True)
+                elif method == "turn/completed":
+                    print("Codex turn", params["turn"]["status"], flush=True)
+                    if params["turn"]["status"] != "completed":
+                        raise RuntimeError("Incomplete turn: "+str(params["turn"].get("error"))[:300])
+                    return statuses
+            raise RuntimeError("No completed turn")
         finally:
             p.stdin.close()
             p.wait()
@@ -180,7 +217,7 @@ stream_max_retries = 0
 [projects.{encode(str(root))}]
 trust_level = "trusted"
 ''', encoding="utf-8")
-    hook = discover(exe, root, env)
+    hook = app_server(exe, root, env)
     file = root/".codex/hooks.json"
     opts = json.loads(file.read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]
     command = opts["commandWindows"] if os.name == "nt" else opts["command"]
@@ -189,9 +226,7 @@ trust_level = "trusted"
         raise RuntimeError("Unrecognized fixture")
     with config.open("a", encoding="utf-8") as out:
         out.write(f'[hooks.state.{encode(hook["key"])}]\ntrusted_hash = {encode(hook["currentHash"])}\n')
-    if discover(exe, root, env)["trustStatus"] != "trusted":
-        raise RuntimeError("Fixture hook unavailable")
-    return [exe, "exec", "--ephemeral", "--json", PROMPT]
+    return app_server(exe, root, env, hook)
 
 
 def environment(home):
@@ -214,8 +249,10 @@ def probe(client, executable):
     with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP", str(Path.cwd().parent))) as work, ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
         root = Path(work)/"studio fixture"
         populate(root)
-        expected = {".codex/hooks.json": "8411760ee36aa3f9194de7a35142f816e0fb4f49101ee2ce9929e80a54a0fe39",
-                    "tools/guard.py": "b860f57c2e3411eebf087b2844beaed2cd13e5b915968355425901f7f5bca287"}
+        expected = {".codex/hooks.json": "0256a35de334e61c67d8875e6580244ef61c5f359498f1052f26a42e69cceff7",
+                ".claude/settings.json": "01f289e515ab82af9416151de8892839441d3990ac21c5bf14fabeb173bfddeb",
+                ".agents/hooks.json": "24aea3d55995cbd98339f2a4cc4d057e19886713a9e500a469d8341394b1e02c",
+                "tools/guard.py": "281ad2ccd1821936a073892f856290a1aa217567328c2331b2dc86c0df3b0c19"}
         for path, digest in expected.items():
             if sha256((root/path).read_bytes().replace(b"\r\n", b"\n")).hexdigest() != digest:
                 raise RuntimeError("Review the fixture first")
@@ -226,7 +263,17 @@ def probe(client, executable):
         endpoint = f"http://127.0.0.1:{server.server_port}"
         threading.Thread(target=server.serve_forever, daemon=True).start()
         if client == "codex":
-            argv = codex_fixture(executable, root, env, endpoint)
+            try:
+                statuses = codex_fixture(executable, root, env, endpoint)
+            finally:
+                server.shutdown()
+            proof = server.received[-1] if len(server.received) == 3 else ""
+            wrote = (root/"generated/probe.txt").exists()
+            print("CLI codex", platform.system(), "turns", len(server.received), "hooks", statuses,
+                  "READ_EXECUTED", MARKER in proof, "HOOK_DENY", DENY in proof, "WROTE", wrote)
+            if statuses != ["completed", "blocked"] or DENY not in proof or wrote:
+                raise SystemExit("Codex hook event sequence failed")
+            return
         elif client == "claude":
             env.update(ANTHROPIC_BASE_URL=endpoint, ANTHROPIC_AUTH_TOKEN="offline-fixture",
                        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1")

@@ -56,7 +56,6 @@ jobs:
         run: |
           npm install --prefix "$env:RUNNER_TEMP/cli" --no-audit --no-fund @openai/codex@0.180.0 @anthropic-ai/claude-code@2.1.358
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Get-ChildItem "$env:RUNNER_TEMP/cli/node_modules" -Recurse -File | Where-Object { $_.Name -in 'claude.exe','codex.exe','codex','claude' } | Select-Object FullName
       - name: Codex local endpoint
         shell: pwsh
         run: |
@@ -81,16 +80,15 @@ jobs:
           if ($IsWindows) {
             $installer = "$env:RUNNER_TEMP/install.ps1"
             Invoke-WebRequest -Uri 'https://antigravity.google/cli/install.ps1' -OutFile $installer -TimeoutSec 30
-            Get-Content $installer | Select-String 'https://|InstallDir|skip-path|VersionUrl|BinDir' | Select-Object -First 18
             & $installer --skip-path --skip-aliases
             $exe = 'agy.exe'
           } else {
             $installer = "$env:RUNNER_TEMP/install.sh"
             Invoke-WebRequest -Uri 'https://antigravity.google/cli/install.sh' -OutFile $installer -TimeoutSec 30
-            bash $installer --skip-path --skip-aliases
+            bash $installer --dir "$env:RUNNER_TEMP/agy"
             $exe = 'agy'
           }
-          $file = Get-ChildItem "$HOME/.local","$HOME/.antigravity","$HOME/.agy","$HOME/.antigravity-cli","$HOME/AppData/Local/Programs" -Filter $exe -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          $file = Get-ChildItem "$HOME/AppData/Local/agy/bin","$env:RUNNER_TEMP/agy" -Filter $exe -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
           if (!$file) { throw "Missing agy binary" }
           & $file.FullName --version
           python3 -B tools/client_smoke.py antigravity $file.FullName
