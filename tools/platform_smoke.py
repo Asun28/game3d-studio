@@ -47,7 +47,7 @@ def run_at(client, cmd, root, cwd, payload):
             bash = Path(os.environ["ProgramFiles"]) / "Git/bin/bash.exe"
             argv = [str(bash), "--noprofile", "--norc", "-c", cmd]
         else:
-            argv = ["cmd.exe", "/d", "/s", "/c", cmd]
+            argv = 'cmd.exe /d /s /c "' + cmd + '"'
     p = subprocess.run(argv, env=env, cwd=cwd, input=json.dumps(payload).encode(),
                        capture_output=True, timeout=10)
     if p.returncode or p.stderr:

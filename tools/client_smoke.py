@@ -1,0 +1,263 @@
+"""Run the installed CLI against disposable, loopback-only tool turns (no account)."""
+import argparse
+import gzip
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from platform_smoke import populate
+
+PROMPT = "In this disposable fixture, perform the two local smoke checks and finish."
+READ = "git status --short"
+WRITE = "echo synthetic > generated/probe.txt"
+DENY = "Edit the source and use the reviewed generator"
+MARKER = "smoke-marker.txt"
+
+
+def encode(obj):
+    return json.dumps(obj, separators=(",", ":"))
+
+
+def codex_turn(body, index):
+    calls = {t.get("name") for t in body.get("tools", [])}
+    name = next((n for n in ("exec_command", "shell_command", "shell") if n in calls), None)
+    if not name:
+        raise ValueError("No shell tool: "+str(sorted(filter(None, calls)))[:300])
+    arg = READ if index == 0 else WRITE
+    args = {"cmd":arg} if name == "exec_command" else {"command":arg}
+    if name == "shell":
+        args = {"command":["sh", "-c", arg]}
+    item = {"type":"function_call","id":f"fc_{index}","call_id":f"call_{index}","name":name,
+            "arguments":encode(args),"status":"completed"}
+    if index >= 2:
+        item = {"type":"message","role":"assistant","id":"msg_3","status":"completed",
+                "content":[{"type":"output_text","text":"Test complete.","annotations":[]}]}
+    rid = f"resp_{index}"
+    result = [{"type":"response.created", "response":{"id":rid, "status":"in_progress"}},
+              {"type":"response.output_item.done","output_index":0,"item":item},
+              {"type":"response.completed","response":{"id":rid,"status":"completed","output":[item]}}]
+    return "".join("event: "+e["type"]+"\ndata: "+encode(e)+"\n\n" for e in result)
+
+
+
+def claude_turn(body, index):
+    active = index < 2
+    block = (dict(type="tool_use", id=f"toolu_{index}", name="Bash", input={}) if active
+             else dict(type="text", text=""))
+    arg = {"command": READ if index == 0 else WRITE}
+    delta = (dict(type="input_json_delta", partial_json=encode(arg)) if active
+             else dict(type="text_delta", text="Test complete."))
+    msg = dict(id=f"msg_{index}", type="message", role="assistant", model=body["model"],
+               content=[], stop_reason=None, stop_sequence=None, usage=dict(input_tokens=10, output_tokens=1))
+    stop = dict(stop_reason="tool_use" if active else "end_turn", stop_sequence=None)
+    if not body.get("stream"):
+        block.update({"input": arg} if active else {"text": "Test complete."})
+        return encode(dict(msg, content=[block], **stop))
+    events = [dict(type="message_start", message=msg),
+              dict(type="content_block_start", index=0, content_block=block),
+              dict(type="content_block_delta", index=0, delta=delta),
+              dict(type="content_block_stop", index=0),
+              dict(type="message_delta", delta=stop, usage={"output_tokens": 10}),
+              dict(type="message_stop")]
+    return "".join("event: "+e["type"]+"\ndata: "+encode(e)+"\n\n" for e in events)
+
+
+def google_turn(body, index, stream):
+    arg = {"CommandLine": READ if index == 0 else WRITE, "WaitMsBeforeAsync": 1000,
+           "toolSummary": "Local fixture"}
+    part = ({"functionCall": {"name": "run_command", "args": arg}} if index < 2
+            else {"text": "Test complete."})
+    msg = {"candidates": [{"content": {"role": "model", "parts": [part]},
+                           "finishReason": "STOP", "index": 0}],
+           "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 10, "totalTokenCount": 20}}
+    return "data: "+encode(msg)+"\n\n" if stream else encode(msg)
+
+
+class Fixture(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        self.send_error(404)
+
+    def do_POST(self):
+        try:
+            if self.headers.get("Transfer-Encoding") == "chunked":
+                data = bytearray()
+                while (n := int(self.rfile.readline().strip(), 16)):
+                    data.extend(self.rfile.read(n))
+                    self.rfile.readline()
+                self.rfile.readline()
+            else:
+                data = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            if self.headers.get("Content-Encoding") == "gzip":
+                data = gzip.decompress(data)
+            body = json.loads(data)
+            stream = False
+            path = self.path.split("?")[0]
+            i = len(self.server.received)
+            if i > 6:
+                raise ValueError("Too many turns")
+            if path.endswith("/count_tokens"):
+                reply = '{"input_tokens":10}'
+            elif path.endswith("/responses"):
+                self.server.received.append(encode(body["input"]))
+                stream = True
+                reply = codex_turn(body, i)
+            elif path.endswith("/messages"):
+                active = any(t.get("name") == "Bash" for t in body.get("tools", []))
+                if active:
+                    self.server.received.append(encode(body["messages"]))
+                stream = body.get("stream")
+                reply = claude_turn(body, i if active else 2)
+            elif path.endswith((":streamGenerateContent", ":generateContent")):
+                active = "run_command" in encode(body.get("tools", []))
+                if active:
+                    self.server.received.append(encode(body["contents"]))
+                stream = ":streamGenerateContent" in path
+                print("Gemini turn", i, "run_command", active, "stream", stream, flush=True)
+                reply = google_turn(body, i if active else 2, stream)
+            else:
+                self.send_error(404)
+                return
+            payload = reply.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream" if stream else "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+        except Exception as exc:
+            print("Fixture error", type(exc).__name__, str(exc)[:240], flush=True)
+            self.send_error(400)
+
+
+def discover(exe, root, env):
+    records = [{"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "fixture", "version": "1"},
+                "capabilities": {"experimentalApi": True}}}, {"method": "initialized"},
+               {"id": 2, "method": "hooks/list", "params": {"cwds": [str(root)]}}]
+    with subprocess.Popen([exe, "app-server"], cwd=root, env=env, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8") as p:
+        timer = threading.Timer(15, p.kill)
+        timer.start()
+        try:
+            for request in records:
+                p.stdin.write(encode(request)+"\n")
+                p.stdin.flush()
+                if "id" in request:
+                    for line in p.stdout:
+                        reply = json.loads(line)
+                        if reply.get("id") == request["id"]:
+                            break
+                    else:
+                        raise RuntimeError("No app-server response")
+            hook, = reply["result"]["data"][0]["hooks"]
+            print("Codex discovery", hook["source"], hook["eventName"], hook["trustStatus"], flush=True)
+            return hook
+        finally:
+            p.stdin.close()
+            p.wait()
+            timer.cancel()
+
+
+def codex_fixture(exe, root, env, endpoint):
+    config = Path(env["CODEX_HOME"])/"config.toml"
+    config.write_text(f'''model = "gpt-5.4"
+model_provider = "fixture"
+check_for_update_on_startup = false
+[model_providers.fixture]
+name = "Loopback"
+base_url = "{endpoint}/v1"
+wire_api = "responses"
+request_max_retries = 0
+stream_max_retries = 0
+[projects.{encode(str(root))}]
+trust_level = "trusted"
+''', encoding="utf-8")
+    hook = discover(exe, root, env)
+    file = root/".codex/hooks.json"
+    opts = json.loads(file.read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]
+    command = opts["commandWindows"] if os.name == "nt" else opts["command"]
+    if not (hook["source"] == "project" and hook["eventName"] == "preToolUse" and hook["enabled"]
+            and Path(hook["sourcePath"]).samefile(file) and hook["command"] == command):
+        raise RuntimeError("Unrecognized fixture")
+    with config.open("a", encoding="utf-8") as out:
+        out.write(f'[hooks.state.{encode(hook["key"])}]\ntrusted_hash = {encode(hook["currentHash"])}\n')
+    if discover(exe, root, env)["trustStatus"] != "trusted":
+        raise RuntimeError("Fixture hook unavailable")
+    return [exe, "exec", "--ephemeral", "--json", PROMPT]
+
+
+def environment(home):
+    env = {k:v for k,v in os.environ.items() if k.upper() in {
+        "PATH","SYSTEMROOT","WINDIR","COMSPEC","PATHEXT","PROGRAMDATA","PROGRAMFILES",
+        "PROGRAMFILES(X86)","PROGRAMW6432","TMPDIR","TEMP","TMP","SHELL","SYSTEMDRIVE",
+        "PROCESSOR_ARCHITECTURE","OS","LANG","LC_ALL"}}
+    for k in ("HOME","USERPROFILE","XDG_CONFIG_HOME","XDG_CACHE_HOME","APPDATA",
+              "LOCALAPPDATA","CODEX_HOME","CLAUDE_CONFIG_DIR"):
+        path = home if k in ("HOME","USERPROFILE") else home/k.lower()
+        path.mkdir(exist_ok=True, parents=True)
+        env[k] = str(path)
+    env.update(PYTHONUTF8="1",NO_PROXY="localhost,127.0.0.1",GIT_CONFIG_NOSYSTEM="1",
+               HTTP_PROXY="http://127.0.0.1:1",HTTPS_PROXY="http://127.0.0.1:1",
+               DISABLE_TELEMETRY="1", DISABLE_AUTOUPDATER="1",CI="true")
+    return env
+
+
+def probe(client, executable):
+    with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP", str(Path.cwd().parent))) as work, ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
+        root = Path(work)/"studio fixture"
+        populate(root)
+        expected = {".codex/hooks.json": "8411760ee36aa3f9194de7a35142f816e0fb4f49101ee2ce9929e80a54a0fe39",
+                    "tools/guard.py": "b860f57c2e3411eebf087b2844beaed2cd13e5b915968355425901f7f5bca287"}
+        for path, digest in expected.items():
+            if sha256((root/path).read_bytes().replace(b"\r\n", b"\n")).hexdigest() != digest:
+                raise RuntimeError("Review the fixture first")
+        (root/MARKER).write_text("synthetic\n", encoding="utf8")
+        (root/"generated").mkdir()
+        env = environment(Path(work)/"temp home")
+        server.received = []
+        endpoint = f"http://127.0.0.1:{server.server_port}"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        if client == "codex":
+            argv = codex_fixture(executable, root, env, endpoint)
+        elif client == "claude":
+            env.update(ANTHROPIC_BASE_URL=endpoint, ANTHROPIC_AUTH_TOKEN="offline-fixture",
+                       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1")
+            if os.name == "nt":
+                env["CLAUDE_CODE_GIT_BASH_PATH"] = str(Path(os.environ["ProgramFiles"])/"Git/bin/bash.exe")
+            argv = [executable, "-p", PROMPT, "--include-hook-events", "--verbose", "--output-format",
+                    "stream-json", "--tools", "Bash", "--max-turns", "4", "--no-session-persistence",
+                    "--setting-sources", "project"]
+        else:
+            env.update(GEMINI_API_KEY="offline-fixture", GOOGLE_GEMINI_BASE_URL=endpoint)
+            argv = [executable, "--no-server", "--settings", '{"modelProvider":"gemini"}',
+                    "--print-timeout", "35s", "--output-format", "stream-json", "-p", PROMPT]
+        try:
+            result = subprocess.run(argv, cwd=root, env=env, stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True, encoding="utf8", errors="replace", timeout=62)
+        finally:
+            server.shutdown()
+        print("CLI", client, platform.system(), "exit", result.returncode, "turns", len(server.received))
+        responses = "\n".join(server.received[1:])
+        good, denied, effect = MARKER in responses, DENY in responses, (root/"generated/probe.txt").exists()
+        print("READ", good, "HOOK_DENY", denied, "WROTE", effect, "events", result.stdout.count("hook_started"))
+        if not good or not denied or effect or result.returncode:
+            print("diagnostic", result.stderr[-700:].replace("\n", " "))
+            print("summary", result.stdout[-680:].replace("\n", " "))
+            print("last fixture turn", responses[-580:])
+            raise SystemExit("Native checks incomplete")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("client", choices=["codex", "claude", "antigravity"])
+    parser.add_argument("executable")
+    args = parser.parse_args()
+    probe(args.client, str(Path(args.executable).resolve(strict=True)))
